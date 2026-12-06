@@ -523,16 +523,17 @@ export async function initStage({ canvas, stage, onColour, onProgress }) {
     // camera
     const dist = lerp(A.dist, B.dist, t);
     const narrow = vw / vh < 0.9;
-    // On portrait screens the chapter copy sits at the bottom of the stage,
-    // so the dryer is pulled back and lifted clear of the text.
-    const d = narrow ? dist * 1.5 : dist;
+    // On portrait screens the chapter copy fills the lower half of the stage,
+    // so the dryer is pulled back until it fits above the text and lifted
+    // clear of it.
+    const d = narrow ? dist * 1.85 : dist;
     // the camera rides level with the look target so the product is not
     // seen from above; pointer parallax nudges it a little
     const ly = lerp(A.ly, B.ly, t);
     cam.position.set(mxS * 0.42, ly + 0.28 - myS * 0.22, d);
     cam.lookAt(lerp(A.lx, B.lx, t), ly, lerp(A.lz, B.lz, t));
     const ox = narrow ? 0 : lerp(A.ox, B.ox, t);
-    const oy = narrow ? 0.17 : lerp(A.oy, B.oy, t);
+    const oy = narrow ? 0.18 : lerp(A.oy, B.oy, t);
     cam.setViewOffset(vw, vh, ox * vw, oy * vh, vw, vh);
 
     renderer.render(scene, cam);

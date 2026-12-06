@@ -96,11 +96,12 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   transition:opacity .8s var(--ease), transform .8s var(--ease);
 }
 .ch.on{opacity:1;transform:none}
+.ch .l,.ch .r{width:min(420px,42vw);padding:0 4vw}
 /* Only the chapter on screen takes clicks. All seven chapters are stacked in
    the same box, so without this the text columns of the chapters that are
    faded out would still sit on top of the hero's colour chips and swallow
    every click. */
-.ch.on .l,.ch.on .r{pointer-events:auto;width:min(420px,42vw);padding:0 4vw}
+.ch.on .l,.ch.on .r{pointer-events:auto}
 .ch .l{justify-self:start;margin-left:max(0px,calc((100vw - 1240px)/2))}
 .ch .r{justify-self:end;margin-right:max(0px,calc((100vw - 1240px)/2))}
 .ch h2{
@@ -303,16 +304,32 @@ footer .bot{margin-top:44px;padding-top:22px;border-top:1px solid rgba(244,239,2
   .feat--rev .feat__media{order:0}
   .swatches{grid-template-columns:repeat(3,1fr)}
   .ctrl{grid-template-columns:repeat(2,1fr)}
-  .ch .l,.ch .r{width:min(420px,84vw);padding:0 6vw}
+  .ch .l,.ch .r{width:min(420px,88vw);padding:0 6vw}
   .ch .l{margin-left:0}.ch .r{margin-right:0}
-  .ch{align-items:end;padding-bottom:92px}
+  .ch-hero .l{width:min(520px,88vw)}
+  .ch{align-items:end;padding-bottom:88px}
+  .ch h2{font-size:clamp(26px,6.4vw,38px)}
+  .ch .big{font-size:clamp(38px,10.5vw,58px)}
+  .ch p{font-size:15px;max-width:30ch}
 }
 @media (max-width:620px){
-  .hdr{height:60px}
+  .hdr{height:56px}
   .swatches{grid-template-columns:repeat(2,1fr)}
-  .ch-hero h1{font-size:clamp(38px,10vw,56px)}
-  .ch .big{font-size:clamp(46px,13vw,72px)}
   .kv{gap:22px}
+  /* the copy sits in the lower half on a phone, so it has to stay compact */
+  .eyebrow{font-size:10px;letter-spacing:.2em}
+  .ch-hero h1{font-size:clamp(30px,8.6vw,44px)}
+  .ch h2{font-size:clamp(22px,6vw,30px);margin:.3em 0 .35em}
+  .ch .big{font-size:clamp(32px,9.4vw,48px)}
+  .ch p{font-size:13.5px;line-height:1.5;max-width:28ch}
+  .price{font-size:23px;margin-top:16px;white-space:nowrap}
+  .price span{font-size:10px}
+  .chips{margin-top:16px;gap:10px}
+  .chip{width:30px;height:30px}
+  .chip-name{font-size:10px;white-space:nowrap}
+  .hero-cta{gap:10px;margin-top:18px}
+  .btn{height:38px;padding:0 18px;font-size:11px;white-space:nowrap}
+  .ch{padding-bottom:80px}
 }
 @media (prefers-reduced-motion:reduce){
   *{animation:none!important;transition:none!important}
