@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ZOOMIA — High-Speed Hair Dryer</title>
+<meta name="description" content="ZOOMIA high-speed hair dryer. 21 m/s airflow, 105,000 rpm brushless motor, 59 dB, intelligent temperature control. Five Morandi colourways.">
+<link rel="icon" href="./assets/img/logo-mark-dark.png">
+<link rel="stylesheet" href="./assets/fonts/fonts.css">
+<style>
+:root{
+  --bg:#F4EFE6; --bg2:#E9E1D3; --paper:#FBF8F2; --tile:#FFFFFF;
+  --ink:#141210; --muted:#6A6255; --gold:#735819; --line:rgba(20,18,16,.14);
+  --hdr:rgba(244,239,230,.88);
+  --stage-a:#FFFDF8; --stage-b:#F5EFE5; --stage-c:#E7DCCB;
+  --night-a:#1F1B17; --night-b:#0E0D0E; --night-c:#060606;
+  --doc:#0B0B0C; --doc-ink:#F4EFE6;
+  --serif:"Cormorant Garamond",Georgia,serif;
+  --sans:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --glass:rgba(251,248,242,.62); --glass-line:rgba(20,18,16,.1);
+  --ease:cubic-bezier(.2,.7,.1,1);
+  --accent:#B9C9D8;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{
+  background:var(--bg); color:var(--ink);
+  font-family:var(--sans); font-size:16px; line-height:1.6;
+  -webkit-font-smoothing:antialiased; overflow-x:hidden;
+}
+img{max-width:100%;display:block}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.wrap{width:min(1240px,92vw);margin-inline:auto}
+.serif{font-family:var(--serif);font-weight:500;letter-spacing:-.01em}
+.eyebrow{
+  font-size:11px; letter-spacing:.24em; text-transform:uppercase;
+  color:var(--muted); font-weight:500;
+}
+
+/* ------------------------------------------------------------- header */
+.hdr{
+  position:fixed; inset:0 0 auto 0; z-index:60; height:68px;
+  background:var(--hdr); backdrop-filter:blur(14px) saturate(1.2);
+  border-bottom:1px solid var(--line);
+  transition:background .5s var(--ease), color .5s var(--ease), border-color .5s var(--ease);
+}
+.hdr .wrap{height:100%;display:flex;align-items:center;gap:28px}
+.brand{display:flex;align-items:center;gap:10px;height:26px}
+.brand img{height:22px;width:auto}
+.nav{margin-left:auto;display:flex;gap:30px;align-items:center}
+.nav a{font-size:13px;letter-spacing:.04em;color:var(--ink);opacity:.72;transition:opacity .3s}
+.nav a:hover{opacity:1}
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:10px;
+  height:44px;padding:0 26px;border-radius:999px;
+  background:var(--ink);color:var(--bg);
+  font-size:13px;letter-spacing:.08em;text-transform:uppercase;font-weight:500;
+  transition:transform .35s var(--ease), background .35s var(--ease);
+}
+.btn:hover{transform:translateY(-2px)}
+.btn--ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn--light{background:var(--bg);color:var(--ink)}
+.nav .btn{height:38px;padding:0 20px;font-size:12px;color:var(--bg);opacity:1}
+.hdr.is-night{
+  background:rgba(16,14,12,.5);border-bottom-color:rgba(244,239,230,.1);
+}
+.hdr.is-night .nav a{color:var(--doc-ink)}
+.hdr.is-night .nav .btn{background:var(--bg);color:var(--ink)}
+
+/* ---------------------------------------------------------- film stage */
+.film{position:relative;height:800vh}
+.stage{
+  position:sticky; top:0; height:100vh; height:100svh; overflow:hidden;
+  background:linear-gradient(180deg,var(--stage-a) 0%,var(--stage-b) 52%,var(--stage-c) 100%);
+}
+.stage .bg{position:absolute;inset:0;transition:opacity .9s var(--ease)}
+.stage .bg--night{
+  background:radial-gradient(120% 90% at 50% 20%,#26211c 0%,var(--night-a) 42%,var(--night-b) 72%,var(--night-c) 100%);
+  opacity:0;
+}
+.stage.is-night .bg--night{opacity:1}
+.spot{
+  position:absolute; left:50%; top:44%; width:min(92vw,980px); aspect-ratio:1;
+  transform:translate(-50%,-50%);
+  background:radial-gradient(closest-side,rgba(255,255,255,.9),rgba(255,255,255,0) 70%);
+  transition:opacity .9s var(--ease);
+}
+.stage.is-night .spot{opacity:.22}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block}
+
+.chapters{position:absolute;inset:0;pointer-events:none}
+.ch{
+  position:absolute;inset:0;display:grid;align-items:center;
+  opacity:0;transform:translateY(18px);
+  transition:opacity .8s var(--ease), transform .8s var(--ease);
+}
+.ch.on{opacity:1;transform:none}
+/* Only the chapter on screen takes clicks. All seven chapters are stacked in
+   the same box, so without this the text columns of the chapters that are
+   faded out would still sit on top of the hero's colour chips and swallow
+   every click. */
+.ch.on .l,.ch.on .r{pointer-events:auto;width:min(420px,42vw);padding:0 4vw}
+.ch .l{justify-self:start;margin-left:max(0px,calc((100vw - 1240px)/2))}
+.ch .r{justify-self:end;margin-right:max(0px,calc((100vw - 1240px)/2))}
+.ch h2{
+  font-family:var(--serif);font-weight:500;
+  font-size:clamp(34px,4.4vw,62px);line-height:1.02;letter-spacing:-.02em;
+  margin:.35em 0 .4em;
+}
+.ch p{color:var(--muted);font-size:16px;max-width:34ch}
+.ch .big{
+  font-family:var(--serif);font-size:clamp(54px,7.4vw,104px);line-height:.9;
+  letter-spacing:-.03em;font-weight:500;
+  font-variant-numeric:lining-nums tabular-nums;
+}
+.ch .big small{font-size:.3em;letter-spacing:.02em;color:var(--muted);font-family:var(--sans)}
+.stage.is-night .ch h2,.stage.is-night .ch .big{color:var(--doc-ink)}
+.stage.is-night .ch p,.stage.is-night .ch .big small{color:rgba(244,239,230,.66)}
+.stage.is-night .eyebrow{color:rgba(244,239,230,.6)}
+
+.ch-hero .l{width:min(520px,46vw)}
+.ch-hero h1{
+  font-family:var(--serif);font-weight:500;
+  font-size:clamp(44px,6.4vw,96px);line-height:.94;letter-spacing:-.03em;
+}
+.ch-hero h1 em{font-style:italic;color:var(--gold)}
+.hero-cta{display:flex;gap:14px;margin-top:30px;flex-wrap:wrap}
+.price{
+  display:inline-flex;align-items:baseline;gap:8px;margin-top:26px;
+  font-family:var(--serif);font-size:30px;
+  font-variant-numeric:lining-nums tabular-nums;
+}
+.price span{font-family:var(--sans);font-size:12px;letter-spacing:.16em;
+  text-transform:uppercase;color:var(--muted)}
+
+/* colour chips */
+.chips{display:flex;gap:12px;margin-top:26px;align-items:center}
+.chip{
+  width:34px;height:34px;border-radius:50%;
+  border:1px solid rgba(20,18,16,.18);
+  position:relative;transition:transform .35s var(--ease);
+}
+.chip::after{
+  content:"";position:absolute;inset:-5px;border-radius:50%;
+  border:1px solid transparent;transition:border-color .35s var(--ease);
+}
+.chip[aria-pressed="true"]::after{border-color:var(--ink)}
+.chip:hover{transform:scale(1.08)}
+.chip-name{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-left:6px}
+
+/* progress rail */
+.rail{
+  position:absolute;left:50%;bottom:22px;transform:translateX(-50%);
+  display:flex;gap:8px;align-items:center;z-index:5;
+  padding:7px 12px;border-radius:999px;
+  background:rgba(250,247,240,.62);backdrop-filter:blur(8px);
+  transition:background .5s var(--ease);
+}
+.rail i{
+  width:22px;height:2px;background:rgba(20,18,16,.22);border-radius:2px;
+  transition:background .5s var(--ease), width .5s var(--ease);
+}
+.rail i.on{background:var(--ink);width:34px}
+.stage.is-night .rail{background:rgba(20,18,16,.42)}
+.stage.is-night .rail i{background:rgba(244,239,230,.26)}
+.stage.is-night .rail i.on{background:var(--doc-ink)}
+
+/* ------------------------------------------------------------ sections */
+.sec{padding:clamp(72px,10vw,148px) 0;position:relative}
+.sec--paper{background:var(--paper)}
+.sec--night{background:var(--doc);color:var(--doc-ink)}
+.sec--night .eyebrow{color:rgba(244,239,230,.55)}
+.sec--night .lead{color:rgba(244,239,230,.7)}
+.head{max-width:680px;margin-bottom:clamp(36px,5vw,64px)}
+.head h2{
+  font-family:var(--serif);font-weight:500;
+  font-size:clamp(34px,4.6vw,66px);line-height:1.02;letter-spacing:-.02em;
+  margin:.3em 0 .35em;
+}
+.head h2 em{font-style:italic;color:var(--gold)}
+.sec--night .head h2 em{color:#D9B56B}
+.lead{color:var(--muted);font-size:17px;max-width:52ch}
+
+/* reveal */
+.rv{opacity:0;transform:translateY(22px);transition:opacity .9s var(--ease),transform .9s var(--ease)}
+.rv.in{opacity:1;transform:none}
+
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border:1px solid var(--line)}
+h1,h2,h3,h4{font-variant-numeric:lining-nums tabular-nums}
+.stat{background:var(--paper);padding:30px 26px}
+.stat b{display:block;font-family:var(--serif);font-weight:500;
+  font-size:clamp(38px,4.4vw,58px);line-height:1;letter-spacing:-.02em;
+  font-variant-numeric:lining-nums tabular-nums}
+.stat b small{font-size:.34em;font-family:var(--sans);color:var(--muted);letter-spacing:.04em;margin-left:4px}
+.stat span{display:block;margin-top:12px;font-size:13px;color:var(--muted);letter-spacing:.02em}
+.sec--night .stat{background:#101012}
+.sec--night .stat b small,.sec--night .stat span{color:rgba(244,239,230,.6)}
+
+/* feature rows */
+.feat{display:grid;grid-template-columns:1.05fr .95fr;gap:clamp(28px,5vw,72px);align-items:center}
+.feat + .feat{margin-top:clamp(56px,8vw,110px)}
+.feat--rev .feat__media{order:2}
+.feat__media{
+  border-radius:20px;overflow:hidden;background:var(--tile);
+  border:1px solid var(--line);aspect-ratio:4/3;
+  display:flex;align-items:center;justify-content:center;
+}
+.sec--night .feat__media{background:#141416;border-color:rgba(244,239,230,.12)}
+.feat__media img{width:100%;height:100%;object-fit:contain;padding:18px}
+/* The packaging shot is white on a white backdrop, so it cannot be keyed:
+   its card takes the tone of the backdrop and the photo melts into it. */
+.sec--night .feat__media--card{background:#F2F0EB;border-color:rgba(244,239,230,.16)}
+.feat__media--card img{padding:0}
+.feat__no{font-family:var(--serif);font-size:15px;color:var(--gold);letter-spacing:.08em}
+.sec--night .feat__no{color:#D9B56B}
+.feat h3{
+  font-family:var(--serif);font-weight:500;
+  font-size:clamp(28px,3.2vw,44px);line-height:1.08;letter-spacing:-.015em;
+  margin:.25em 0 .45em;
+}
+.feat p{color:var(--muted);font-size:16px;max-width:44ch}
+.sec--night .feat p{color:rgba(244,239,230,.7)}
+.feat ul{list-style:none;margin-top:20px;display:grid;gap:10px}
+.feat li{display:flex;gap:12px;font-size:14px;color:var(--muted)}
+.feat li::before{content:"";flex:0 0 6px;height:6px;border-radius:50%;background:var(--gold);margin-top:8px}
+.sec--night .feat li{color:rgba(244,239,230,.72)}
+.sec--night .feat li::before{background:#D9B56B}
+.kv{display:flex;gap:34px;margin-top:26px;flex-wrap:wrap}
+.kv div b{display:block;font-family:var(--serif);font-size:30px;font-weight:500;line-height:1}
+.kv div span{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+
+/* colourway gallery */
+.swatches{display:grid;grid-template-columns:repeat(5,1fr);gap:18px}
+.sw{
+  border:1px solid var(--line);border-radius:18px;background:var(--tile);
+  padding:22px 18px 20px;text-align:center;
+  transition:transform .5s var(--ease), border-color .5s var(--ease);
+}
+.sw:hover{transform:translateY(-6px);border-color:rgba(20,18,16,.32)}
+.sw__img{aspect-ratio:1/1.9;display:flex;align-items:center;justify-content:center;margin-bottom:16px}
+.sw__img img{max-height:100%;width:auto;object-fit:contain}
+.sw__dot{width:20px;height:20px;border-radius:50%;margin:0 auto 10px;border:1px solid rgba(20,18,16,.18)}
+.sw b{display:block;font-family:var(--serif);font-size:20px;font-weight:500}
+.sw span{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+
+/* controls diagram */
+.matrix{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:16px;max-width:132px}
+.matrix i{height:10px;border-radius:999px;opacity:.9}
+.ctrl{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:34px}
+.ctrl > div{border:1px solid var(--line);border-radius:16px;padding:24px 22px;background:var(--paper)}
+.sec--night .ctrl > div{background:#101012;border-color:rgba(244,239,230,.12)}
+.ctrl > div > b{display:block;font-family:var(--serif);font-size:26px;font-weight:500;margin-bottom:6px}
+.ctrl > div > span{font-size:13px;color:var(--muted)}
+.sec--night .ctrl > div > span{color:rgba(244,239,230,.66)}
+.leds{display:flex;gap:8px;margin-top:16px}
+.leds i{width:12px;height:12px;border-radius:50%;border:1px solid rgba(20,18,16,.25)}
+.sec--night .leds i{border-color:rgba(244,239,230,.3)}
+
+/* buy block */
+.buy{display:grid;grid-template-columns:.9fr 1.1fr;gap:clamp(28px,5vw,64px);align-items:center}
+.buy__img{
+  border-radius:24px;background:linear-gradient(160deg,#FFFDF8,#EDE4D4);
+  border:1px solid var(--line);padding:34px;display:flex;align-items:center;justify-content:center;
+  aspect-ratio:4/4.4;
+}
+.buy__img img{max-height:100%;width:auto;object-fit:contain;
+  transition:opacity .45s var(--ease)}
+.buy h2{font-family:var(--serif);font-weight:500;font-size:clamp(34px,4.4vw,60px);
+  line-height:1.02;letter-spacing:-.02em;margin:.3em 0 .3em}
+.buy .amount{font-family:var(--serif);font-size:clamp(40px,5vw,64px);line-height:1;margin:18px 0 6px}
+.buy .amount small{font-size:.34em;font-family:var(--sans);letter-spacing:.14em;
+  text-transform:uppercase;color:var(--muted);margin-left:10px}
+.buy .note{font-size:13px;color:var(--muted);margin-bottom:26px}
+.buy .chips{margin:0 0 30px}
+
+/* footer */
+footer{background:var(--doc);color:var(--doc-ink);padding:64px 0 40px}
+footer .top{display:flex;justify-content:space-between;gap:32px;flex-wrap:wrap;align-items:flex-start}
+footer img{height:24px;width:auto}
+footer nav{display:flex;gap:28px;flex-wrap:wrap}
+footer nav a{font-size:13px;color:rgba(244,239,230,.66)}
+footer nav a:hover{color:var(--doc-ink)}
+footer .bot{margin-top:44px;padding-top:22px;border-top:1px solid rgba(244,239,230,.12);
+  display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;
+  font-size:12px;color:rgba(244,239,230,.45)}
+
+/* toast */
+.toast{
+  position:fixed;left:50%;bottom:30px;transform:translate(-50%,20px);z-index:90;
+  background:var(--ink);color:var(--bg);padding:12px 22px;border-radius:999px;
+  font-size:13px;letter-spacing:.04em;opacity:0;pointer-events:none;
+  transition:opacity .4s var(--ease), transform .4s var(--ease);
+}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+/* ---------------------------------------------------------- responsive */
+@media (max-width:980px){
+  .nav a:not(.btn){display:none}
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .feat,.buy{grid-template-columns:1fr}
+  .feat--rev .feat__media{order:0}
+  .swatches{grid-template-columns:repeat(3,1fr)}
+  .ctrl{grid-template-columns:repeat(2,1fr)}
+  .ch .l,.ch .r{width:min(420px,84vw);padding:0 6vw}
+  .ch .l{margin-left:0}.ch .r{margin-right:0}
+  .ch{align-items:end;padding-bottom:92px}
+}
+@media (max-width:620px){
+  .hdr{height:60px}
+  .swatches{grid-template-columns:repeat(2,1fr)}
+  .ch-hero h1{font-size:clamp(38px,10vw,56px)}
+  .ch .big{font-size:clamp(46px,13vw,72px)}
+  .kv{gap:22px}
+}
+@media (prefers-reduced-motion:reduce){
+  *{animation:none!important;transition:none!important}
+  html{scroll-behavior:auto}
+}
+</style>
+</head>
+<body>
+
+<header class="hdr">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="ZOOMIA home">
+      <img src="./assets/img/logo-lockup-dark.png" alt="ZOOMIA">
+    </a>
+    <nav class="nav">
+      <a href="#performance">Performance</a>
+      <a href="#motor">Motor</a>
+      <a href="#care">Hair Care</a>
+      <a href="#colours">Colours</a>
+      <a href="#buy" class="btn">Order</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- ============================================ 3D film -->
+  <section class="film" id="film">
+    <div class="stage" id="stage">
+      <div class="bg bg--day"></div>
+      <div class="bg bg--night"></div>
+      <div class="spot"></div>
+      <canvas id="gl" aria-label="ZOOMIA hair dryer, rotating 3D model"></canvas>
+
+      <div class="chapters" id="chapters">
+        <div class="ch ch-hero on" data-at="0">
+          <div class="l">
+            <div class="eyebrow">ZOOMIA · High-Speed Dryer</div>
+            <h1>Dry in a <em>minute</em>.</h1>
+            <div class="price">Rs 17,999 <span>Pakistan</span></div>
+            <div class="chips" id="chips" role="group" aria-label="Colourway"></div>
+            <div class="hero-cta">
+              <a href="#buy" class="btn">Order now</a>
+              <a href="#performance" class="btn btn--ghost">Explore</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="ch" data-at="0.14">
+          <div class="r">
+            <div class="eyebrow">Airflow</div>
+            <div class="big">21<small> m/s</small></div>
+            <h2>Fast enough to dry a full head in one minute.</h2>
+            <p>A short, dense airstream that lifts water off the hair shaft instead of baking it in place.</p>
+          </div>
+        </div>
+
+        <div class="ch" data-at="0.3">
+          <div class="l">
+            <div class="eyebrow">Brushless motor</div>
+            <div class="big">105<small>k rpm</small></div>
+            <h2>Pressure multiplication breaks the speed ceiling.</h2>
+            <p>A high-speed brushless motor and a reworked internal duct push past the airflow limit of ordinary dryers.</p>
+          </div>
+        </div>
+
+        <div class="ch" data-at="0.46">
+          <div class="r">
+            <div class="eyebrow">Temperature</div>
+            <div class="big">100<small>× /s</small></div>
+            <h2>A chip watches the outlet, so your scalp never does.</h2>
+            <p>An onboard microprocessor reads outlet temperature in real time and corrects before heat can build.</p>
+          </div>
+        </div>
+
+        <div class="ch" data-at="0.62">
+          <div class="l">
+            <div class="eyebrow">Acoustics</div>
+            <div class="big">59<small> dB</small></div>
+            <h2>Quiet enough to keep a conversation going.</h2>
+            <p>Six layers of damping hold the running noise to a comfortable 59 dB.</p>
+          </div>
+        </div>
+
+        <div class="ch" data-at="0.78">
+          <div class="r">
+            <div class="eyebrow">Longevity</div>
+            <div class="big">16<small> years</small></div>
+            <h2>Built for a thousand hours of use.</h2>
+            <p>Ten minutes a day, every day, for sixteen years — the motor is rated for the long haul.</p>
+          </div>
+        </div>
+
+        <div class="ch" data-at="1">
+          <div class="l">
+            <div class="eyebrow">Five colourways</div>
+            <h2>Pick your shade.</h2>
+            <p>Soft Morandi tones with a matte lacquer that resists fingerprints.</p>
+            <div class="chips" id="chips2" role="group" aria-label="Colourway"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="rail" id="rail" aria-hidden="true"></div>
+    </div>
+  </section>
+
+  <!-- ============================================ performance -->
+  <section class="sec sec--paper" id="performance">
+    <div class="wrap">
+      <div class="head rv">
+        <div class="eyebrow">Performance</div>
+        <h2>Speed you can <em>measure</em>.</h2>
+        <p class="lead">Every figure below comes from the dryer's own hardware — the motor, the duct, the chip — not from a marketing curve.</p>
+      </div>
+      <div class="stats rv">
+        <div class="stat"><b>21<small>m/s</small></b><span>Peak airflow speed</span></div>
+        <div class="stat"><b>105<small>k rpm</small></b><span>Brushless motor peak</span></div>
+        <div class="stat"><b>59<small>dB</small></b><span>Running noise</span></div>
+        <div class="stat"><b>1000<small>hrs</small></b><span>Rated service life</span></div>
+      </div>
+
+      <div class="feat rv" style="margin-top:clamp(56px,8vw,110px)">
+        <div class="feat__media"><img src="./assets/img/detail-airflow.png" alt="Cross-section of the air duct showing the airflow path through the dryer" loading="lazy"></div>
+        <div>
+          <div class="feat__no">01 — Airflow</div>
+          <h3>21 m/s. One minute to dry.</h3>
+          <p>The internal duct is reshaped so air meets less resistance on its way to the outlet. The result is a short, dense column of air moving at 21 metres per second — fast enough to take a full head of hair from wet to dry in about a minute.</p>
+          <div class="kv">
+            <div><b>21 m/s</b><span>Air speed</span></div>
+            <div><b>1 min</b><span>Full dry</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="feat feat--rev rv" id="motor">
+        <div class="feat__media"><img src="./assets/img/detail-motor.png" alt="Exploded view of the brushless motor assembly" loading="lazy"></div>
+        <div>
+          <div class="feat__no">02 — Motor</div>
+          <h3>105,000 rpm, and a motor that lasts.</h3>
+          <p>Pressure multiplication lets a compact brushless motor exceed the airflow limit of conventional dryers. Machined to 0.001 mm and balanced to within 1 mg, it spins to a peak of 105,000 rpm without the wear that shortens ordinary motors.</p>
+          <ul>
+            <li>High-speed brushless motor, 105,000 rpm peak</li>
+            <li>0.001 mm machining precision</li>
+            <li>1 mg dynamic balance</li>
+          </ul>
+          <div class="kv">
+            <div><b>1000 h</b><span>Service life</span></div>
+            <div><b>16 yrs</b><span>At 10 min / day</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================ hair care (night) -->
+  <section class="sec sec--night" id="care">
+    <div class="wrap">
+      <div class="head rv">
+        <div class="eyebrow">Hair care</div>
+        <h2>Heat, kept <em>in check</em>.</h2>
+        <p class="lead">Fast drying only helps if it doesn't cost you your hair. The chip, the filter and the airflow work together to keep the heat where it belongs.</p>
+      </div>
+
+      <div class="feat rv">
+        <div class="feat__media"><img src="./assets/img/detail-chip.png" alt="The temperature control chip and heating element assembly" loading="lazy"></div>
+        <div>
+          <div class="feat__no">03 — Intelligence</div>
+          <h3>A chip that reads the outlet 100 times a second.</h3>
+          <p>An onboard microprocessor monitors outlet temperature in real time and corrects before the air can overheat. That means no scalding, and far less of the high-temperature baking that leaves hair dry and brittle.</p>
+          <ul>
+            <li>Real-time outlet temperature monitoring</li>
+            <li>Prevents overheating and scalp burns</li>
+            <li>Less heat damage to the hair shaft</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="feat feat--rev rv">
+        <div class="feat__media"><img src="./assets/img/detail-filter.png" alt="Macro view of the 0.2 mm intake filter mesh" loading="lazy"></div>
+        <div>
+          <div class="feat__no">04 — Protection</div>
+          <h3>A 0.2 mm mesh that hair can't get into.</h3>
+          <p>The intake is guarded by an ultra-dense 0.2 mm filter. Even loose strands are kept out, so the motor stays clear and the airflow stays consistent year after year. The outer filter lifts off for cleaning.</p>
+          <ul>
+            <li>0.2 mm ultra-dense filter mesh</li>
+            <li>Hair is very unlikely to be drawn in</li>
+            <li>Removable outer filter for easy cleaning</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="feat rv">
+        <div class="media" style="display:none"></div>
+        <div class="feat__media feat__media--card" style="aspect-ratio:16/10"><img src="./assets/img/detail-package.png" alt="The biodegradable packaging with the dryer and its box" loading="lazy"></div>
+        <div>
+          <div class="feat__no">05 — Responsibility</div>
+          <h3>Packaging that leaves nothing behind.</h3>
+          <p>To cut plastic, the packaging for every unit is made from highly biodegradable materials that meet environmental standards. In the box: the dryer, the packaging box and the manual.</p>
+          <ul>
+            <li>Highly biodegradable materials throughout</li>
+            <li>Meets environmental standards</li>
+            <li>Box, dryer and manual — nothing superfluous</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================ controls -->
+  <section class="sec" id="controls">
+    <div class="wrap">
+      <div class="head rv">
+        <div class="eyebrow">Control</div>
+        <h2>Eight settings, <em>one</em> hand.</h2>
+        <p class="lead">Two fan speeds and four temperatures give eight combinations. A light ring shows the temperature at a glance, and a long press cycles between hot and cold.</p>
+      </div>
+      <div class="ctrl rv">
+        <div><b>2</b><span>Fan speeds — high and low</span></div>
+        <div><b>4</b><span>Temperature settings — hot, warm, cool and cold</span>
+          <div class="leds"><i style="background:#E8604C"></i><i style="background:#E8B84C"></i><i style="background:#5AA9E6"></i><i style="background:#BFD9F2"></i></div>
+        </div>
+        <div><b>8</b><span>Total combinations</span>
+          <div class="matrix" aria-hidden="true">
+            <i style="background:#E8604C"></i><i style="background:#E8B84C"></i><i style="background:#5AA9E6"></i><i style="background:#BFD9F2"></i>
+            <i style="background:#E8604C"></i><i style="background:#E8B84C"></i><i style="background:#5AA9E6"></i><i style="background:#BFD9F2"></i>
+          </div>
+        </div>
+        <div><b>59 dB</b><span>Six layers of noise damping</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================ colours -->
+  <section class="sec sec--paper" id="colours">
+    <div class="wrap">
+      <div class="head rv">
+        <div class="eyebrow">Colourways</div>
+        <h2>Five Morandi <em>shades</em>.</h2>
+        <p class="lead">Muted, low-saturation tones with a soft matte lacquer. Pick the one that belongs on your shelf.</p>
+      </div>
+      <div class="swatches rv" id="swatches"></div>
+    </div>
+  </section>
+
+  <!-- ============================================ buy -->
+  <section class="sec" id="buy">
+    <div class="wrap">
+      <div class="buy">
+        <div class="buy__img rv"><img id="buyImg" src="./assets/img/dryer-white.png" alt="ZOOMIA hair dryer"></div>
+        <div class="rv">
+          <div class="eyebrow">Order</div>
+          <h2>ZOOMIA High-Speed Dryer</h2>
+          <div class="amount">Rs 17,999<small>PKR</small></div>
+          <div class="note">Includes the dryer, biodegradable packaging and manual. One-year warranty.</div>
+          <div class="chips" id="chips3" role="group" aria-label="Colourway"></div>
+          <a href="#buy" class="btn" id="orderBtn">Add to bag</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="top">
+      <img src="./assets/img/logo-lockup-light.png" alt="ZOOMIA">
+      <nav>
+        <a href="#performance">Performance</a>
+        <a href="#motor">Motor</a>
+        <a href="#care">Hair Care</a>
+        <a href="#controls">Control</a>
+        <a href="#colours">Colours</a>
+      </nav>
+    </div>
+    <div class="bot">
+      <span>© 2026 ZOOMIA. All rights reserved.</span>
+      <span>Rs 17,999 · 21 m/s · 105,000 rpm · 59 dB</span>
+    </div>
+  </div>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script type="module">
+import { initStage, COLOURS } from './assets/3d/stage.js';
+
+const $ = (s) => document.querySelector(s);
+const stage = $('#stage');
+const canvas = $('#gl');
+const chapters = [...document.querySelectorAll('.ch')];
+const rail = $('#rail');
+
+/* ---------------------------------------------------------- colour UI */
+const chipSets = ['#chips', '#chips2', '#chips3'].map((s) => $(s));
+const chipName = document.createElement('span');
+chipName.className = 'chip-name';
+
+function buildChips() {
+  chipSets.forEach((box) => {
+    if (!box) return;
+    box.innerHTML = '';
+    COLOURS.forEach((c, i) => {
+      const b = document.createElement('button');
+      b.className = 'chip';
+      b.type = 'button';
+      b.style.background = c.hex;
+      b.setAttribute('aria-label', c.name);
+      b.setAttribute('aria-pressed', i === 0 ? 'true' : 'false');
+      b.dataset.i = i;
+      b.addEventListener('click', () => api && api.setColour(i));
+      box.appendChild(b);
+    });
+    const n = chipName.cloneNode(true);
+    box.appendChild(n);
+  });
+}
+
+function markColour(c, i) {
+  chipSets.forEach((box) => {
+    if (!box) return;
+    box.querySelectorAll('.chip').forEach((b) => {
+      b.setAttribute('aria-pressed', Number(b.dataset.i) === i ? 'true' : 'false');
+    });
+    const n = box.querySelector('.chip-name');
+    if (n) n.textContent = c.name;
+  });
+  document.documentElement.style.setProperty('--accent', c.hex);
+  const buyImg = $('#buyImg');
+  if (buyImg) buyImg.src = `./assets/img/dryer-${c.id}.png`;
+  const sw = document.querySelectorAll('#swatches .sw');
+  sw.forEach((el, k) => el.classList.toggle('is-on', k === i));
+}
+
+/* ------------------------------------------------------- swatch cards */
+function buildSwatches() {
+  const box = $('#swatches');
+  if (!box) return;
+  COLOURS.forEach((c, i) => {
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'sw';
+    el.innerHTML = `
+      <div class="sw__img"><img src="./assets/img/dryer-${c.id}.png" alt="ZOOMIA dryer in ${c.name}" loading="lazy"></div>
+      <div class="sw__dot" style="background:${c.hex}"></div>
+      <b>${c.name}</b><span>Rs 17,999</span>`;
+    el.addEventListener('click', () => {
+      api && api.setColour(i);
+      $('#buy').scrollIntoView({ behavior: 'smooth' });
+    });
+    box.appendChild(el);
+  });
+}
+
+/* --------------------------------------------------------------- rail */
+function buildRail() {
+  if (!rail) return;
+  chapters.forEach(() => rail.appendChild(document.createElement('i')));
+}
+
+/* ----------------------------------------------------------- chapters */
+function syncChapters(p) {
+  let active = 0;
+  let best = Infinity;
+  chapters.forEach((c, i) => {
+    const at = Number(c.dataset.at || 0);
+    const d = Math.abs(p - at);
+    if (d < best) { best = d; active = i; }
+  });
+  chapters.forEach((c, i) => c.classList.toggle('on', i === active));
+  if (rail) [...rail.children].forEach((el, i) => el.classList.toggle('on', i === active));
+  const night = p > 0.42 && p < 0.86;
+  stage.classList.toggle('is-night', night);
+  const hdr = document.querySelector('.hdr');
+  if (hdr) {
+    hdr.classList.toggle('is-night', night);
+    const logo = hdr.querySelector('.brand img');
+    if (logo) {
+      const want = night ? './assets/img/logo-lockup-light.png' : './assets/img/logo-lockup-dark.png';
+      if (logo.getAttribute('src') !== want) logo.setAttribute('src', want);
+    }
+  }
+  return active;
+}
+
+/* -------------------------------------------------------------- reveal */
+const io = new IntersectionObserver((entries) => {
+  entries.forEach((e) => {
+    if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+  });
+}, { threshold: 0.14 });
+document.querySelectorAll('.rv').forEach((el) => io.observe(el));
+
+/* ---------------------------------------------------------------- run */
+buildChips();
+buildSwatches();
+buildRail();
+markColour(COLOURS[0], 0);   // the first paint must already match the default colourway
+
+let api = null;
+window.__zoomia = { ready: false, err: null, frames: 0 };
+
+try {
+  api = await initStage({
+    canvas,
+    stage,
+    onColour: markColour,
+    onProgress: (p, frames) => {
+      syncChapters(p);
+      window.__zoomia.frames = frames;
+    },
+  });
+  window.__zoomia.ready = true;
+} catch (err) {
+  window.__zoomia.err = String(err);
+  // fall back to a still image so the page is still usable without WebGL
+  canvas.style.display = 'none';
+  const img = document.createElement('img');
+  img.src = './assets/img/dryer-white.png';
+  img.alt = 'ZOOMIA hair dryer';
+  img.style.cssText = 'position:absolute;inset:0;margin:auto;height:74%;width:auto;object-fit:contain';
+  stage.appendChild(img);
+  syncChapters(0);
+}
+
+/* --------------------------------------------------------------- toast */
+const toast = $('#toast');
+let tt = 0;
+function say(msg) {
+  if (!toast) return;
+  toast.textContent = msg;
+  toast.classList.add('on');
+  clearTimeout(tt);
+  tt = setTimeout(() => toast.classList.remove('on'), 2400);
+}
+const orderBtn = $('#orderBtn');
+if (orderBtn) {
+  orderBtn.addEventListener('click', (e) => {
+    e.preventDefault();
+    const c = COLOURS[api ? api.getColour() : 0];
+    say(`Added — ZOOMIA ${c.name} · Rs 17,999`);
+  });
+}
+</script>
+</body>
+</html>
