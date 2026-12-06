@@ -1139,8 +1139,11 @@ buildChips();
 })();
 
 /* ---- side colour rail ---- */
-/* It stays on the left edge through the film and the sections after it, and
-   steps aside once the five-colourway section arrives with its own cards.
+/* It stays on the left edge for as long as the progress rail on the right is
+   on screen, and steps aside the moment that rail has left the viewport. The
+   rail lives inside the sticky film stage, so it scrolls off with the stage;
+   the picker is fixed, so it has to be told to go with it. The five-colourway
+   section still hides it as a fallback, in case the rail is ever absent.
    It also follows the background it sits on, so it turns dark over the night
    chapters and the night section. */
 const sideChips = $('#sideChips');
@@ -1149,7 +1152,16 @@ const darkSecs = [...document.querySelectorAll('.sec--night')];
 function syncSideChips() {
   if (!sideChips) return;
   const mid = window.innerHeight / 2;
-  const hide = coloursSec ? coloursSec.getBoundingClientRect().top < mid : false;
+  let hide = false;
+  const rr = rail ? rail.getBoundingClientRect() : null;
+  if (rr && rr.height > 0) {
+    // gone as soon as the progress rail starts to slide out of the viewport,
+    // so the picker never outlives the rail it is paired with
+    hide = rr.top < 0 || rr.bottom > window.innerHeight;
+  } else if (coloursSec) {
+    hide = coloursSec.getBoundingClientRect().top < mid;
+  }
+  if (coloursSec && coloursSec.getBoundingClientRect().top < mid) hide = true;
   sideChips.classList.toggle('is-hidden', hide);
 
   let dark = false;
