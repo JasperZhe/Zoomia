@@ -265,8 +265,10 @@ h1,h2,h3,h4{font-variant-numeric:lining-nums tabular-nums}
 .feat{display:grid;grid-template-columns:1.05fr .95fr;gap:clamp(28px,5vw,72px);align-items:center}
 .feat + .feat{margin-top:clamp(56px,8vw,110px)}
 .feat--rev .feat__media{order:2}
+/* the product shots are keyed to transparency, so the card tone is what
+   shows behind them: paper, to sit with the page rather than against it */
 .feat__media{
-  border-radius:20px;overflow:hidden;background:var(--tile);
+  border-radius:20px;overflow:hidden;background:var(--paper);
   border:1px solid var(--line);aspect-ratio:4/3;
   display:flex;align-items:center;justify-content:center;
 }
@@ -388,6 +390,25 @@ footer .bot{margin-top:44px;padding-top:22px;border-top:1px solid rgba(244,239,2
       rgba(11,11,12,.66) 66%,rgba(11,11,12,.86) 100%)}
 }
 
+/* ------------------------------------------------------ side colour rail */
+/* the colourway picker, kept on the left edge all the way down to the
+   five-colourway section, which has the full cards of its own */
+.side-chips{
+  position:fixed;left:16px;top:50%;transform:translateY(-50%);z-index:55;
+  display:flex;flex-direction:column;align-items:center;gap:9px;
+  padding:12px 9px;border-radius:999px;
+  background:var(--glass);border:1px solid var(--glass-line);
+  backdrop-filter:blur(8px);
+  transition:opacity .45s var(--ease), transform .45s var(--ease),
+             background .5s var(--ease), border-color .5s var(--ease);
+}
+.side-chips.is-hidden{opacity:0;transform:translate(-18px,-50%);pointer-events:none}
+.side-chips.is-night{background:rgba(20,18,16,.46);border-color:rgba(244,239,230,.12)}
+.side-chips .chip{width:26px;height:26px}
+.side-chips .chip[aria-pressed="true"]::after{border-color:var(--ink)}
+.side-chips.is-night .chip[aria-pressed="true"]::after{border-color:var(--doc-ink)}
+.side-chips .chip-name{display:none}
+
 /* ------------------------------------------------------------ mobile menu */
 .menu-btn{
   display:none;margin-left:auto;width:40px;height:40px;border:0;background:none;
@@ -473,6 +494,11 @@ footer .bot{margin-top:44px;padding-top:22px;border-top:1px solid rgba(244,239,2
   .ch p{font-size:15px;max-width:30ch}
 }
 @media (max-width:620px){
+  .side-chips{left:6px;padding:8px 5px;gap:6px}
+  .side-chips .chip{width:18px;height:18px}
+  .side-chips .chip::after{inset:-4px}
+  .wrap{padding-left:30px}
+  .ch .l{padding-left:44px}
   .rail{right:10px;padding:9px 6px;gap:5px}
   .rail i{height:16px}
   .rail i.on{height:26px}
@@ -527,6 +553,8 @@ footer .bot{margin-top:44px;padding-top:22px;border-top:1px solid rgba(244,239,2
   </div>
 </header>
 
+<aside class="side-chips" id="sideChips" role="group" aria-label="Colourway"></aside>
+
 <div class="mnav" id="mnav">
   <div class="mnav__links">
     <a href="#performance">Performance</a>
@@ -561,7 +589,6 @@ footer .bot{margin-top:44px;padding-top:22px;border-top:1px solid rgba(244,239,2
             <div class="eyebrow">ZOOMIA · High-Speed Dryer</div>
             <h1>Dry in a <em>minute</em>.</h1>
             <div class="price">Rs 17,999 <span>Pakistan</span></div>
-            <div class="chips" id="chips" role="group" aria-label="Colourway"></div>
             <div class="hero-cta">
               <a href="#buy" class="btn">Order now</a>
               <a href="#performance" class="btn btn--ghost">Explore</a>
@@ -619,7 +646,6 @@ footer .bot{margin-top:44px;padding-top:22px;border-top:1px solid rgba(244,239,2
             <div class="eyebrow">Five colourways</div>
             <h2>Pick your shade.</h2>
             <p>Soft Morandi tones with a matte lacquer that resists fingerprints.</p>
-            <div class="chips" id="chips2" role="group" aria-label="Colourway"></div>
           </div>
         </div>
       </div>
@@ -850,7 +876,9 @@ const chapters = [...document.querySelectorAll('.ch')];
 const rail = $('#rail');
 
 /* ---------------------------------------------------------- colour UI */
-const chipSets = ['#chips', '#chips2', '#chips3'].map((s) => $(s));
+/* the colourway is picked from the side rail; the buy section keeps its own
+   row because the rail has stepped aside by then */
+const chipSets = ['#chips3', '#sideChips'].map((s) => $(s));
 const chipName = document.createElement('span');
 chipName.className = 'chip-name';
 
@@ -931,6 +959,7 @@ function syncChapters(p) {
   if (rail) [...rail.children].forEach((el, i) => el.classList.toggle('on', i === active));
   const night = p > 0.42 && p < 0.86;
   stage.classList.toggle('is-night', night);
+  if (typeof syncSideChips === 'function') syncSideChips();
   const hdr = document.querySelector('.hdr');
   const mnavEl = document.getElementById('mnav');
   if (mnavEl) mnavEl.classList.toggle('is-night', night);
@@ -1108,6 +1137,38 @@ buildChips();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
+
+/* ---- side colour rail ---- */
+/* It stays on the left edge through the film and the sections after it, and
+   steps aside once the five-colourway section arrives with its own cards.
+   It also follows the background it sits on, so it turns dark over the night
+   chapters and the night section. */
+const sideChips = $('#sideChips');
+const coloursSec = $('#colours');
+const darkSecs = [...document.querySelectorAll('.sec--night')];
+function syncSideChips() {
+  if (!sideChips) return;
+  const mid = window.innerHeight / 2;
+  const hide = coloursSec ? coloursSec.getBoundingClientRect().top < mid : false;
+  sideChips.classList.toggle('is-hidden', hide);
+
+  let dark = false;
+  for (const sec of darkSecs) {
+    const r = sec.getBoundingClientRect();
+    if (mid >= r.top && mid <= r.bottom) { dark = true; break; }
+  }
+  if (!dark) {
+    const film = $('#film');
+    if (film) {
+      const r = film.getBoundingClientRect();
+      if (mid >= r.top && mid <= r.bottom && stage.classList.contains('is-night')) dark = true;
+    }
+  }
+  sideChips.classList.toggle('is-night', dark);
+}
+window.addEventListener('scroll', syncSideChips, { passive: true });
+window.addEventListener('resize', syncSideChips);
+syncSideChips();
 
 /* ---- mobile menu ---- */
 const menuBtn = document.getElementById('menuBtn');

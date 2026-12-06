@@ -75,6 +75,45 @@ def key_background(img, tol=14, feather=1.3):
     return Image.fromarray(out, 'RGBA')
 
 
+def key_studio(img, min_ch=236, sat=8, feather=1.2):
+    """Make a studio backdrop transparent.
+
+    These shots sit on a light, neutral backdrop rather than one flat page
+    colour, so the test is "light and colourless" instead of "close to the
+    corner tone". Flooding in from the border keeps the product's own light
+    parts - the motor's highlights, the airflow streaks - untouched, because
+    they are not connected to the edge through backdrop-coloured pixels.
+    """
+    a = np.asarray(img.convert('RGB')).astype(np.float32)
+    h, w = a.shape[:2]
+    mn = a.min(axis=2)
+    mx = a.max(axis=2)
+    like = (mn > min_ch) & ((mx - mn) < sat)
+
+    reach = np.zeros((h, w), bool)
+    reach[0, :] = like[0, :]
+    reach[-1, :] = like[-1, :]
+    reach[:, 0] = like[:, 0]
+    reach[:, -1] = like[:, -1]
+    while True:
+        nxt = dilate(reach) & like
+        if np.array_equal(nxt, reach):
+            break
+        reach = nxt
+
+    # eat the anti-aliased halo around the product
+    grow = reach.copy()
+    for _ in range(3):
+        grow = dilate(grow)
+    reach = reach | (grow & like)
+
+    alpha = np.where(reach, 0, 255).astype(np.uint8)
+    alpha = np.asarray(Image.fromarray(alpha).filter(
+        ImageFilter.GaussianBlur(feather))).astype(np.float32)
+    out = np.dstack([a, alpha]).clip(0, 255).astype(np.uint8)
+    return Image.fromarray(out, 'RGBA')
+
+
 def clear_boxes(img, boxes):
     """Paint rectangles with the tone just outside them (captions, button)."""
     a = np.asarray(img.convert('RGB')).astype(np.float32)
@@ -102,13 +141,13 @@ JOBS = [
     ('screenshot_20261206_094547_com.taobao.taobao4hmos.png',
      (355, 78, 955, 1478), 'detail-motor.png',
      [(330, 430, 480, 610), (300, 890, 480, 1070),
-      (890, 430, 1300, 610), (890, 890, 1300, 1070)], False),
+      (890, 430, 1300, 610), (890, 890, 1300, 1070)], 'studio'),
     # the air duct cross-section
     ('screenshot_20261206_094603_com.taobao.taobao4hmos.png',
-     (270, 780, 1150, 1990), 'detail-airflow.png', [], False),
+     (270, 780, 1150, 1990), 'detail-airflow.png', [], 'studio'),
     # the dryer held in the hand
     ('screenshot_20261206_094532_com.taobao.taobao4hmos.png',
-     (120, 170, 1120, 1400), 'detail-hand.png', [], False),
+     (120, 170, 1120, 1400), 'detail-hand.png', [], 'studio'),
 ]
 
 
@@ -118,10 +157,13 @@ def main():
         if clear:
             im = clear_boxes(im, clear)
         c = im.crop(box)
-        if key:
+        if key == 'studio':
+            c = key_studio(c)
+        elif key:
             c = key_background(c)
         c.save(os.path.join(OUT, out), optimize=True)
-        print('%-22s %-12s %s' % (out, '%dx%d' % c.size, 'keyed' if key else 'as shot'))
+        print('%-22s %-12s %s' % (out, '%dx%d' % c.size,
+                                  'keyed' if key else 'as shot'))
 
 
 if __name__ == '__main__':
