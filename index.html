@@ -9,10 +9,48 @@
 <link rel="stylesheet" href="./assets/fonts/fonts.css">
 <script>
 /* A phone browser puts the page back where it was last time, which on a
-   reload lands the visitor on the closing chapter instead of the hero.
-   Take that over and start at the top, unless a link asked for a section. */
-if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
-if (!location.hash) window.scrollTo(0, 0);
+   reload lands the visitor on the closing chapters instead of the hero.
+   history.scrollRestoration handles most browsers, but in-app web views
+   ignore it, so the reset is repeated at every point the page can be
+   restored: first paint, DOM ready, load, and bfcache restore. A link that
+   asked for a section (#buy and the like) is left alone. */
+(function () {
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+
+  /* The moment the visitor touches the page the reset stands down, so a
+     later checkpoint can never yank them back to the top mid-scroll. */
+  var armed = true;
+  function standDown() { armed = false; }
+  ['wheel', 'touchstart', 'keydown', 'mousedown'].forEach(function (t) {
+    window.addEventListener(t, standDown, { passive: true, once: true });
+  });
+
+  function top() {
+    if (!armed || location.hash) return;
+    if (window.scrollY === 0 && window.scrollX === 0) return;
+    /* The page scrolls smoothly, which would turn the reset into a visible
+       rush down the page, so it has to jump. Asking for it explicitly is not
+       enough on its own: the browser resolves the scroll after the next
+       style recalc, so the override has to outlive this task as well. */
+    var root = document.documentElement;
+    var was = root.style.scrollBehavior;
+    root.style.scrollBehavior = 'auto';
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    requestAnimationFrame(function () {
+      window.scrollTo(0, 0);
+      setTimeout(function () { root.style.scrollBehavior = was; }, 0);
+    });
+  }
+
+  top();
+  document.addEventListener('DOMContentLoaded', top);
+  window.addEventListener('load', top);
+  window.addEventListener('pageshow', top);
+  // some web views restore the offset after load has already fired
+  setTimeout(top, 0);
+  setTimeout(top, 250);
+  setTimeout(top, 900);
+})();
 </script>
 <style>
 :root{
