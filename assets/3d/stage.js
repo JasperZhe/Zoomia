@@ -455,6 +455,65 @@ export async function initStage({ canvas, stage, onColour, onProgress }) {
   window.addEventListener('scroll', readScroll, { passive: true });
   window.addEventListener('resize', layout);
 
+  /* ---------------------------------------------------------------- drag */
+  /* Dragging the stage turns the dryer by hand. The release velocity becomes
+     the new spin: flick it and it keeps turning that way, faster or slower,
+     then eases back to the idle pace. Dragging up or down tilts it a little
+     and it settles back when let go. */
+  const IDLE_SPIN = 0.147;            // rad/s, the pace it turns on its own
+  const DRAG_GAIN = 0.0085;           // rad per pixel
+  const TILT_GAIN = 0.0045;
+  const TILT_MAX = 0.42;
+  let userRot = 0;                    // radians added by hand
+  let userTilt = 0;
+  let spinVel = IDLE_SPIN;
+  let dragging = false;
+  let dragId = null;
+  let lastX = 0;
+  let lastY = 0;
+  let lastT = 0;
+  let releaseVel = 0;
+
+  function onDown(e) {
+    if (e.button !== undefined && e.button !== 0) return;
+    dragging = true;
+    dragId = e.pointerId;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    lastT = performance.now();
+    releaseVel = 0;
+    try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* not capturable */ }
+    canvas.classList.add('is-dragging');
+  }
+  function onDrag(e) {
+    if (!dragging || e.pointerId !== dragId) return;
+    const now = performance.now();
+    const dt = Math.max(0.004, (now - lastT) / 1000);
+    const dx = e.clientX - lastX;
+    const dy = e.clientY - lastY;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    lastT = now;
+    userRot += dx * DRAG_GAIN;
+    userTilt = clamp(userTilt + dy * TILT_GAIN, -TILT_MAX, TILT_MAX);
+    // a smoothed velocity, so one jittery sample cannot fling the model
+    releaseVel = lerp(releaseVel, (dx * DRAG_GAIN) / dt, 0.35);
+  }
+  function onUp(e) {
+    if (!dragging || (e && e.pointerId !== undefined && e.pointerId !== dragId)) return;
+    dragging = false;
+    dragId = null;
+    canvas.classList.remove('is-dragging');
+    // a held still at the end of the drag means "stop here"
+    if (performance.now() - lastT > 120) releaseVel = 0;
+    spinVel = clamp(releaseVel, -9, 9);
+  }
+  canvas.addEventListener('pointerdown', onDown);
+  canvas.addEventListener('pointermove', onDrag);
+  canvas.addEventListener('pointerup', onUp);
+  canvas.addEventListener('pointercancel', onUp);
+  canvas.addEventListener('lostpointercapture', onUp);
+
   /* --------------------------------------------------------------- loop */
   const A = { rot: 0, tilt: 0, dist: 5, lx: 0, ly: 0, lz: 0, ox: 0, oy: 0 };
   const B = { rot: 0, tilt: 0, dist: 5, lx: 0, ly: 0, lz: 0, ox: 0, oy: 0 };
@@ -470,7 +529,6 @@ export async function initStage({ canvas, stage, onColour, onProgress }) {
   };
 
   let cur = 0;
-  let idle = 0;
   let last = performance.now();
   let frames = 0;
   let raf = 0;
@@ -484,7 +542,6 @@ export async function initStage({ canvas, stage, onColour, onProgress }) {
     cur += (target - cur) * Math.min(1, dt * 7.5);
     mxS += (mx - mxS) * Math.min(1, dt * 4);
     myS += (my - myS) * Math.min(1, dt * 4);
-    idle += dt;
 
     // locate the surrounding shots
     let i = 1;
@@ -495,11 +552,16 @@ export async function initStage({ canvas, stage, onColour, onProgress }) {
     poseOf(ka, A);
     poseOf(kb, B);
 
-    // idle spin keeps the body turning; scroll adds the big sweeps
-    const spinAngle = idle * 0.42;
-    const rot = lerp(A.rot, B.rot, t) + spinAngle * 0.35;
+    // the spin: the user's flick wins, then it eases back to the idle pace
+    if (!dragging) {
+      spinVel += (IDLE_SPIN - spinVel) * Math.min(1, dt * 0.9);
+      userRot += spinVel * dt;
+      userTilt += (0 - userTilt) * Math.min(1, dt * 2.2);
+    }
+    // scroll adds the big sweeps on top of whatever the hand has done
+    const rot = lerp(A.rot, B.rot, t) + userRot;
     dryer.userData.spin.rotation.y = rot;
-    dryer.userData.spin.rotation.z = lerp(A.tilt, B.tilt, t);
+    dryer.userData.spin.rotation.z = lerp(A.tilt, B.tilt, t) + userTilt;
 
     // colour cross-fade
     if (blend < 1) {
@@ -556,7 +618,16 @@ export async function initStage({ canvas, stage, onColour, onProgress }) {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('scroll', readScroll);
       window.removeEventListener('resize', layout);
+      canvas.removeEventListener('pointerdown', onDown);
+      canvas.removeEventListener('pointermove', onDrag);
+      canvas.removeEventListener('pointerup', onUp);
+      canvas.removeEventListener('pointercancel', onUp);
+      canvas.removeEventListener('lostpointercapture', onUp);
       renderer.dispose();
+    },
+    /* exposed so the page can show the hand-off between drag and idle */
+    get spin() {
+      return { velocity: spinVel, dragging, rot: userRot, tilt: userTilt };
     },
   };
 }

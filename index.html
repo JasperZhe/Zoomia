@@ -92,7 +92,9 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   transition:opacity .9s var(--ease);
 }
 .stage.is-night .spot{opacity:.22}
-#gl{position:absolute;inset:0;width:100%;height:100%;display:block}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;
+  cursor:grab;touch-action:pan-y}
+#gl.is-dragging{cursor:grabbing}
 
 .chapters{position:absolute;inset:0;pointer-events:none}
 .ch{
@@ -300,6 +302,36 @@ footer .bot{margin-top:44px;padding-top:22px;border-top:1px solid rgba(244,239,2
   transition:opacity .4s var(--ease), transform .4s var(--ease);
 }
 .toast.on{opacity:1;transform:translate(-50%,0)}
+
+/* -------------------------------------------------------------- silk */
+#silk{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:0;
+  transition:opacity 1.4s var(--ease)}
+#silk.on{opacity:1}
+.stage.silk .spot{display:none}
+/* a veil on the copy side so the type always sits on calm fabric */
+.silk-veil{position:absolute;inset:0;pointer-events:none;opacity:0;
+  transition:opacity 1.4s var(--ease);
+  background:linear-gradient(90deg,
+    color-mix(in srgb,var(--stage-a) 72%,transparent) 0%,
+    color-mix(in srgb,var(--stage-a) 42%,transparent) 26%,
+    transparent 48%,transparent 62%,
+    color-mix(in srgb,var(--stage-a) 40%,transparent) 80%,
+    color-mix(in srgb,var(--stage-a) 56%,transparent) 100%)}
+.stage.silk .silk-veil{opacity:1}
+.stage.is-night .silk-veil{
+  background:linear-gradient(90deg,
+    rgba(11,11,12,.72) 0%,rgba(11,11,12,.42) 26%,
+    transparent 48%,transparent 62%,
+    rgba(11,11,12,.40) 80%,rgba(11,11,12,.56) 100%)}
+@media (max-width:980px){
+  .silk-veil,.stage.is-night .silk-veil{
+    background:linear-gradient(180deg,transparent 0%,transparent 46%,
+      color-mix(in srgb,var(--stage-a) 62%,transparent) 66%,
+      color-mix(in srgb,var(--stage-a) 80%,transparent) 100%)}
+  .stage.is-night .silk-veil{
+    background:linear-gradient(180deg,transparent 0%,transparent 46%,
+      rgba(11,11,12,.66) 66%,rgba(11,11,12,.86) 100%)}
+}
 
 /* ------------------------------------------------------------ mobile menu */
 .menu-btn{
@@ -798,6 +830,8 @@ function markColour(c, i) {
   if (buyImg) buyImg.src = `./assets/img/dryer-${c.id}.png`;
   const sw = document.querySelectorAll('#swatches .sw');
   sw.forEach((el, k) => el.classList.toggle('is-on', k === i));
+  // the silk backdrop is dyed to match
+  if (typeof window.__silkColour === 'function') window.__silkColour(c.id);
 }
 
 /* ------------------------------------------------------- swatch cards */
@@ -864,6 +898,159 @@ document.querySelectorAll('.rv').forEach((el) => io.observe(el));
 /* ---------------------------------------------------------------- run */
 buildChips();
 
+
+/* ------------------------------------------------------------------ silk */
+/* A live drape of fabric behind the dryer, ported from the reference site.
+   The folds drift slowly and the light follows the pointer. The palette is
+   the selected colourway, so switching colour re-dyes the fabric; the night
+   chapters use a dark weave. It pauses off screen, freezes for reduced
+   motion, and the page simply keeps its gradient if WebGL is missing. */
+(function () {
+  function boot() {
+    var stage = document.getElementById('stage');
+    var film = document.getElementById('film');
+    if (!stage || !film) return;
+    var cv = document.createElement('canvas');
+    cv.id = 'silk';
+    cv.setAttribute('aria-hidden', 'true');
+    var gl = cv.getContext('webgl', { alpha: false, antialias: false, premultipliedAlpha: false, powerPreference: 'low-power' });
+    if (!gl) return;
+    var anchor = stage.querySelector('.spot') || stage.querySelector('#gl');
+    anchor.parentNode.insertBefore(cv, anchor.nextSibling);
+    var veil = document.createElement('div');
+    veil.className = 'silk-veil';
+    cv.parentNode.insertBefore(veil, cv.nextSibling);
+
+    var VS = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
+    var FS = 'precision ' + (gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT).precision > 0 ? 'highp' : 'mediump') + ' float;' +
+      'uniform vec2 R;uniform float T,P,N,K;uniform vec2 M;uniform vec3 cA,cB,cC,cS;' +
+      'float H(vec2 p){float t=T;vec2 q=p;q.x+=.7*sin(q.y*.55+t*.19)+.3*sin(q.y*1.3-t*.13+1.1);q.y+=.35*sin(q.x*.4-t*.11);' +
+      'float a=q.x*2.3+.9*sin(q.y*.8+t*.15)+.35*sin(q.y*2.1-t*.21);float w=.75+.5*sin(q.y*.37+q.x*.21+t*.07);' +
+      'float h=sin(a)*.5*w+sin(a*.47+q.y*.6-t*.12+2.)*.38+sin(a*2.1+q.y*.3+t*.2)*.08;' +
+      'float cr=1.-abs(sin(a*.5+1.3+.6*sin(q.y*.5-t*.1)));h-=.22*pow(cr,6.)*(.6+.4*sin(q.y*.9+t*.13));' +
+      'return h;}' +
+      'void main(){vec2 uv=gl_FragCoord.xy/R;vec2 p=(gl_FragCoord.xy-.5*R)/R.y*2.6;p=mat2(.866,-.5,.5,.866)*p;p.y-=P*2.4;p+=M*vec2(-.18,.12);' +
+      'float e=.012,h=H(p);vec2 g=vec2(H(p+vec2(e,0.))-h,H(p+vec2(0.,e))-h)/e;vec3 n=normalize(vec3(-g*1.15,1.));' +
+      'vec3 L=normalize(vec3(-.35+M.x*1.1,.55-M.y*.9,.8));float d=clamp(dot(n,L),0.,1.);vec3 Hh=normalize(L+vec3(0.,0.,1.));float s=clamp(dot(n,Hh),0.,1.);' +
+      'vec3 c=mix(cA,cB,smoothstep(.05,.7,d));c=mix(c,cC,smoothstep(.72,.97,d));c=K>.5?c+cS*(pow(s,64.)*.85+pow(s,10.)*.2):mix(c,cS,clamp(pow(s,70.)*.9+pow(s,12.)*.22,0.,.78));' +
+      'float v=smoothstep(1.3,.15,length((uv-vec2(.64,.55))*vec2(1.15,1.)));c*=mix(.84,1.03,v);c*=1.-.3*N;' +
+      'c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/255.;gl_FragColor=vec4(c,1.);}';
+
+    function sh(t, src) {
+      var o = gl.createShader(t);
+      gl.shaderSource(o, src);
+      gl.compileShader(o);
+      return gl.getShaderParameter(o, gl.COMPILE_STATUS) ? o : null;
+    }
+    var vs = sh(gl.VERTEX_SHADER, VS), fs = sh(gl.FRAGMENT_SHADER, FS);
+    if (!vs || !fs) { cv.remove(); veil.remove(); return; }
+    var pr = gl.createProgram();
+    gl.attachShader(pr, vs); gl.attachShader(pr, fs); gl.linkProgram(pr);
+    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { cv.remove(); veil.remove(); return; }
+    gl.useProgram(pr);
+    var buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    var al = gl.getAttribLocation(pr, 'a');
+    gl.enableVertexAttribArray(al);
+    gl.vertexAttribPointer(al, 2, gl.FLOAT, false, 0, 0);
+    var U = {};
+    ['R', 'T', 'P', 'N', 'K', 'M', 'cA', 'cB', 'cC', 'cS'].forEach(function (k) { U[k] = gl.getUniformLocation(pr, k); });
+
+    function hx(h) { return [parseInt(h.substr(1, 2), 16) / 255, parseInt(h.substr(3, 2), 16) / 255, parseInt(h.substr(5, 2), 16) / 255]; }
+
+    /* [deep fold, body, crest, sheen] - one weave per colourway */
+    var LIGHT = {
+      white: ['#CFC9BE', '#E9E4DA', '#F7F4ED', '#FFFFFF'],
+      cream: ['#CBBBA0', '#E8DCC3', '#F7EFDF', '#FFFDF7'],
+      lilac: ['#B4A6C4', '#D6CBE1', '#EEE8F4', '#FCF9FE'],
+      blush: ['#CBA3A9', '#E7CBCF', '#F7E7E9', '#FFFAFA'],
+      mist:  ['#9FB1C2', '#C7D5E0', '#E7EEF4', '#F9FCFE']
+    };
+    var DARK = {
+      white: ['#08080A', '#17181B', '#2C2E33', '#8E959E'],
+      cream: ['#090807', '#1A1714', '#302B25', '#A0907A'],
+      lilac: ['#08070A', '#18151D', '#2E2937', '#958CA6'],
+      blush: ['#0A0708', '#1C1517', '#33292C', '#A98C92'],
+      mist:  ['#07090B', '#151A1F', '#29323A', '#8697A6']
+    };
+
+    var cur = 'white', next = 'white', mix = 1;
+    var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var hasMouse = false, mx = 0, my = 0, smx = 0, smy = 0, sp = 0, vis = true, last = 0, t0 = performance.now(), W = 0, Hh = 0;
+    var night = 0, nightT = 0;
+
+    addEventListener('pointermove', function (e) {
+      if (e.pointerType === 'mouse') { hasMouse = true; mx = e.clientX / innerWidth - .5; my = e.clientY / innerHeight - .5; }
+    }, { passive: true });
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(function (es) { vis = es[0].isIntersecting; if (vis) kick(); }).observe(film);
+    }
+    function size() {
+      var sc = innerWidth < 700 ? .6 : Math.min(.85, 1400 / Math.max(1, stage.clientWidth));
+      var w = Math.max(2, Math.round(stage.clientWidth * sc)), h = Math.max(2, Math.round(stage.clientHeight * sc));
+      if (w !== W || h !== Hh) { W = cv.width = w; Hh = cv.height = h; gl.viewport(0, 0, w, h); }
+    }
+    addEventListener('resize', size); size();
+
+    var first = true, queued = false;
+    function kick() { if (!queued) { queued = true; requestAnimationFrame(f); } }
+
+    function mixv(a, b, t) { return [0, 1, 2].map(function (c) { return a[c] + (b[c] - a[c]) * t; }); }
+    function pal(set) { return [0, 1, 2, 3].map(function (j) { return mixv(hx(set[cur][j]), hx(set[next][j]), mix); }); }
+
+    function f(now) {
+      queued = false;
+      if (!vis || document.hidden) return;
+      if (!first && !reduce && now - last < 15) { kick(); return; }
+      var dt = Math.min(.1, (now - last) / 1000 || 0);
+      last = now;
+
+      var r = film.getBoundingClientRect();
+      var raw = Math.max(0, Math.min(1, -r.top / Math.max(1, film.offsetHeight - stage.offsetHeight)));
+      if (reduce || first) sp = raw; else sp += (raw - sp) * (1 - Math.exp(-dt * 5.5));
+      if (!hasMouse && !reduce) { mx = .28 * Math.sin((now - t0) / 5200); my = .18 * Math.sin((now - t0) / 7300); }
+      smx += (mx - smx) * (1 - Math.exp(-dt * 2));
+      smy += (my - smy) * (1 - Math.exp(-dt * 2));
+
+      // the night weave fades in with the night chapters
+      nightT = stage.classList.contains('is-night') ? 1 : 0;
+      night += (nightT - night) * (reduce || first ? 1 : 1 - Math.exp(-dt * 3.2));
+      if (mix < 1) mix = Math.min(1, mix + dt * 2.4);
+
+      var L = pal(LIGHT), D = pal(DARK);
+      var c = [0, 1, 2, 3].map(function (j) { return mixv(L[j], D[j], night); });
+
+      gl.uniform2f(U.R, W, Hh);
+      gl.uniform1f(U.T, reduce ? 8 : (now - t0) / 1000);
+      gl.uniform1f(U.P, sp);
+      gl.uniform1f(U.N, 0);
+      gl.uniform1f(U.K, night > .5 ? 1 : 0);
+      gl.uniform2f(U.M, smx, smy);
+      gl.uniform3fv(U.cA, c[0]); gl.uniform3fv(U.cB, c[1]); gl.uniform3fv(U.cC, c[2]); gl.uniform3fv(U.cS, c[3]);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+      if (first) { first = false; cv.classList.add('on'); stage.classList.add('silk'); }
+      if (!reduce) kick();
+    }
+
+    /* the page tells the silk which colourway is showing */
+    window.__silkColour = function (id) {
+      if (!LIGHT[id] || id === next) return;
+      cur = next; next = id; mix = 0;
+      if (reduce || !vis) kick();
+    };
+
+    if (reduce) {
+      addEventListener('scroll', function () { kick(); }, { passive: true });
+      new MutationObserver(function () { kick(); }).observe(stage, { attributes: true, attributeFilter: ['class'] });
+    }
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) kick(); });
+    kick();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+})();
+
 /* ---- mobile menu ---- */
 const menuBtn = document.getElementById('menuBtn');
 const mnav = document.getElementById('mnav');
@@ -906,6 +1093,7 @@ try {
     },
   });
   window.__zoomia.ready = true;
+  window.__zoomiaApi = api;
 } catch (err) {
   window.__zoomia.err = String(err);
   // fall back to a still image so the page is still usable without WebGL
