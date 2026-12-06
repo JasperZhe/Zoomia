@@ -12,8 +12,8 @@
    reload lands the visitor on the closing chapters instead of the hero.
    history.scrollRestoration handles most browsers, but in-app web views
    ignore it, so the reset is repeated at every point the page can be
-   restored: first paint, DOM ready, load, and bfcache restore. A link that
-   asked for a section (#buy and the like) is left alone. */
+   restored: first paint, DOM ready, load, bfcache restore and a few short
+   timeouts. The page always opens on the hero. */
 (function () {
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 
@@ -26,7 +26,15 @@
   });
 
   function top() {
-    if (!armed || location.hash) return;
+    if (!armed) return;
+    /* A leftover #section in the address bar - left behind by an earlier tap
+       on Order - pins the page to that section on every later load, so it is
+       dropped from the URL as well. Links inside the page still work. */
+    if (location.hash) {
+      try {
+        history.replaceState(null, '', location.pathname + location.search);
+      } catch (e) { /* private mode: the jump below is enough */ }
+    }
     if (window.scrollY === 0 && window.scrollX === 0) return;
     /* The page scrolls smoothly, which would turn the reset into a visible
        rush down the page, so it has to jump. Asking for it explicitly is not
