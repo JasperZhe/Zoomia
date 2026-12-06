@@ -533,7 +533,7 @@ export async function initStage({ canvas, stage, onColour, onProgress }) {
     cam.position.set(mxS * 0.42, ly + 0.28 - myS * 0.22, d);
     cam.lookAt(lerp(A.lx, B.lx, t), ly, lerp(A.lz, B.lz, t));
     const ox = narrow ? 0 : lerp(A.ox, B.ox, t);
-    const oy = narrow ? 0.18 : lerp(A.oy, B.oy, t);
+    const oy = narrow ? 0.11 : lerp(A.oy, B.oy, t);
     cam.setViewOffset(vw, vh, ox * vw, oy * vh, vw, vh);
 
     renderer.render(scene, cam);

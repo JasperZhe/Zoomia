@@ -67,6 +67,11 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 }
 .hdr.is-night .nav a{color:var(--doc-ink)}
 .hdr.is-night .nav .btn{background:var(--bg);color:var(--ink)}
+.hdr.is-night .menu-btn span{background:var(--doc-ink)}
+.mnav.is-night{background:#121214;border-bottom-color:rgba(244,239,230,.12)}
+.mnav.is-night .mnav__links a{color:var(--doc-ink);border-bottom-color:rgba(244,239,230,.12)}
+.mnav.is-night .mnav__contact a{color:var(--doc-ink)}
+.mnav.is-night .btn{background:var(--bg);color:var(--ink)}
 
 /* ---------------------------------------------------------- film stage */
 .film{position:relative;height:800vh}
@@ -296,9 +301,77 @@ footer .bot{margin-top:44px;padding-top:22px;border-top:1px solid rgba(244,239,2
 }
 .toast.on{opacity:1;transform:translate(-50%,0)}
 
+/* ------------------------------------------------------------ mobile menu */
+.menu-btn{
+  display:none;margin-left:auto;width:40px;height:40px;border:0;background:none;
+  padding:0;cursor:pointer;position:relative;flex:0 0 auto;
+}
+.menu-btn span{
+  position:absolute;left:9px;right:9px;height:1.5px;border-radius:2px;
+  background:var(--ink);transition:transform .35s var(--ease);
+}
+.menu-btn span:nth-child(1){top:15px}
+.menu-btn span:nth-child(2){top:24px}
+.menu-btn[aria-expanded="true"] span:nth-child(1){transform:translateY(4.5px) rotate(45deg)}
+.menu-btn[aria-expanded="true"] span:nth-child(2){transform:translateY(-4.5px) rotate(-45deg)}
+
+.mnav{
+  position:fixed;top:56px;left:0;right:0;z-index:59;
+  background:var(--bg);border-bottom:1px solid var(--line);
+  padding:8px 6vw 22px;
+  display:grid;
+  transform:translateY(-10px);opacity:0;visibility:hidden;
+  transition:opacity .3s var(--ease), transform .3s var(--ease), visibility .3s;
+  max-height:calc(100vh - 56px);overflow-y:auto;
+}
+.mnav.on{transform:none;opacity:1;visibility:visible}
+.mnav__links{display:grid}
+.mnav__links a{
+  font-family:var(--serif);font-size:21px;color:var(--ink);
+  padding:13px 0;border-bottom:1px solid var(--line);
+  display:flex;justify-content:space-between;align-items:center;
+}
+.mnav__links a::after{content:"→";font-family:var(--sans);font-size:14px;color:var(--muted)}
+.mnav__contact{padding-top:16px;display:grid;gap:8px}
+.mnav__contact b{
+  font-size:10px;letter-spacing:.2em;text-transform:uppercase;
+  color:var(--muted);font-weight:500;
+}
+.mnav__contact a{font-size:14px;color:var(--ink);opacity:.8}
+.mnav .btn{margin-top:16px;width:100%}
+
+/* ------------------------------------------------------------------ contact */
+.contact{display:grid;grid-template-columns:1.15fr .85fr;gap:clamp(28px,5vw,72px);align-items:center}
+.contact__list{display:grid;gap:0;margin-top:26px;border-top:1px solid var(--line)}
+.contact__row{
+  display:grid;grid-template-columns:120px 1fr;gap:18px;align-items:baseline;
+  padding:18px 0;border-bottom:1px solid var(--line);
+}
+.contact__row b{
+  font-size:10px;letter-spacing:.2em;text-transform:uppercase;
+  color:var(--muted);font-weight:500;
+}
+.contact__row a{font-family:var(--serif);font-size:22px;color:var(--ink)}
+.contact__row a:hover{opacity:.7}
+.contact__qr{
+  justify-self:center;text-align:center;
+  background:var(--paper);border:1px solid var(--line);border-radius:22px;
+  padding:26px 26px 20px;max-width:300px;
+}
+.contact__qr img{width:100%;height:auto;display:block;border-radius:12px}
+.contact__qr span{
+  display:block;margin-top:14px;font-size:11px;letter-spacing:.16em;
+  text-transform:uppercase;color:var(--muted);
+}
+.sec--night .contact__row{border-color:rgba(244,239,230,.12)}
+.sec--night .contact__qr{background:#141416;border-color:rgba(244,239,230,.12)}
+
 /* ---------------------------------------------------------- responsive */
 @media (max-width:980px){
   .nav a:not(.btn){display:none}
+  .menu-btn{display:block}
+  .contact{grid-template-columns:1fr}
+  .contact__qr{justify-self:start}
   .stats{grid-template-columns:repeat(2,1fr)}
   .feat,.buy{grid-template-columns:1fr}
   .feat--rev .feat__media{order:0}
@@ -314,6 +387,12 @@ footer .bot{margin-top:44px;padding-top:22px;border-top:1px solid rgba(244,239,2
 }
 @media (max-width:620px){
   .hdr{height:56px}
+  .hdr .wrap{gap:12px}
+  .nav{gap:12px}
+  .nav .btn{height:36px;padding:0 16px;font-size:11px}
+  .contact__row{grid-template-columns:1fr;gap:4px;padding:14px 0}
+  .contact__row a{font-size:19px}
+  .contact__qr{max-width:260px;padding:20px 20px 16px}
   .swatches{grid-template-columns:repeat(2,1fr)}
   .kv{gap:22px}
   /* the copy sits in the lower half on a phone, so it has to stay compact */
@@ -349,10 +428,32 @@ footer .bot{margin-top:44px;padding-top:22px;border-top:1px solid rgba(244,239,2
       <a href="#motor">Motor</a>
       <a href="#care">Hair Care</a>
       <a href="#colours">Colours</a>
+      <a href="#contact">Contact</a>
       <a href="#buy" class="btn">Order</a>
     </nav>
+    <button class="menu-btn" id="menuBtn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="mnav">
+      <span></span><span></span>
+    </button>
   </div>
 </header>
+
+<div class="mnav" id="mnav">
+  <div class="mnav__links">
+    <a href="#performance">Performance</a>
+    <a href="#motor">Motor</a>
+    <a href="#care">Hair Care</a>
+    <a href="#colours">Colours</a>
+    <a href="#contact">Contact</a>
+  </div>
+  <div class="mnav__contact">
+    <b>Email</b>
+    <a href="mailto:zoomiaofficial@gmail.com">zoomiaofficial@gmail.com</a>
+    <b>Phone</b>
+    <a href="tel:+923200079731">+92 0320 0079731</a>
+    <a href="tel:+8618583360708">+86 185 8336 0708</a>
+  </div>
+  <a href="#buy" class="btn">Order now</a>
+</div>
 
 <main id="top">
 
@@ -593,6 +694,40 @@ footer .bot{margin-top:44px;padding-top:22px;border-top:1px solid rgba(244,239,2
   </section>
 </main>
 
+<section class="sec sec--paper" id="contact">
+  <div class="wrap">
+    <div class="head rv">
+      <div class="eyebrow">Contact</div>
+      <h2>Talk to <em>us</em>.</h2>
+      <p class="lead">Questions about an order, a colourway or a trade enquiry — reach us by email, phone or WhatsApp.</p>
+    </div>
+
+    <div class="contact rv">
+      <div>
+        <div class="contact__list">
+          <div class="contact__row">
+            <b>Email</b>
+            <a href="mailto:zoomiaofficial@gmail.com">zoomiaofficial@gmail.com</a>
+          </div>
+          <div class="contact__row">
+            <b>Pakistan</b>
+            <a href="tel:+923200079731">+92 0320 0079731</a>
+          </div>
+          <div class="contact__row">
+            <b>China</b>
+            <a href="tel:+8618583360708">+86 185 8336 0708</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="contact__qr">
+        <img src="./assets/img/whatsapp-qr.png" alt="WhatsApp QR code for ZOOMIA" loading="lazy">
+        <span>Scan to chat on WhatsApp</span>
+      </div>
+    </div>
+  </div>
+</section>
+
 <footer>
   <div class="wrap">
     <div class="top">
@@ -603,11 +738,12 @@ footer .bot{margin-top:44px;padding-top:22px;border-top:1px solid rgba(244,239,2
         <a href="#care">Hair Care</a>
         <a href="#controls">Control</a>
         <a href="#colours">Colours</a>
+        <a href="#contact">Contact</a>
       </nav>
     </div>
     <div class="bot">
       <span>© 2026 ZOOMIA. All rights reserved.</span>
-      <span>Rs 17,999 · 21 m/s · 105,000 rpm · 59 dB</span>
+      <span>zoomiaofficial@gmail.com · +92 0320 0079731 · +86 185 8336 0708</span>
     </div>
   </div>
 </footer>
@@ -704,6 +840,8 @@ function syncChapters(p) {
   const night = p > 0.42 && p < 0.86;
   stage.classList.toggle('is-night', night);
   const hdr = document.querySelector('.hdr');
+  const mnavEl = document.getElementById('mnav');
+  if (mnavEl) mnavEl.classList.toggle('is-night', night);
   if (hdr) {
     hdr.classList.toggle('is-night', night);
     const logo = hdr.querySelector('.brand img');
@@ -725,6 +863,31 @@ document.querySelectorAll('.rv').forEach((el) => io.observe(el));
 
 /* ---------------------------------------------------------------- run */
 buildChips();
+
+/* ---- mobile menu ---- */
+const menuBtn = document.getElementById('menuBtn');
+const mnav = document.getElementById('mnav');
+function setMenu(open) {
+  if (!menuBtn || !mnav) return;
+  menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  mnav.classList.toggle('on', open);
+  document.documentElement.style.overflow = open ? 'hidden' : '';
+}
+if (menuBtn && mnav) {
+  menuBtn.addEventListener('click', () => {
+    setMenu(menuBtn.getAttribute('aria-expanded') !== 'true');
+  });
+  // any tap inside the panel closes it, so the anchor scroll is not blocked
+  mnav.addEventListener('click', (e) => {
+    if (e.target.closest('a')) setMenu(false);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') setMenu(false);
+  });
+  window.addEventListener('resize', () => {
+    if (window.innerWidth > 980) setMenu(false);
+  });
+}
 buildSwatches();
 buildRail();
 markColour(COLOURS[0], 0);   // the first paint must already match the default colourway
