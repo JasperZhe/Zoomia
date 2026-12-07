@@ -19,14 +19,22 @@ const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const seg = (p, a, b) => clamp((p - a) / (b - a));
 
 /* ------------------------------------------------------------ colourways */
-/* body = tone sampled from that colourway's finished handle texture, so the
-   flat barrel matches the textured handle at the junction. */
+/* body = the albedo the lacquer needs so that, once the studio lighting and
+   the ACES tone curve have been applied, the barrel renders at the tone of
+   that colourway's product photograph. tint = the same correction for the
+   handle, whose material multiplies the unrolled photo texture. Both were
+   solved by measuring the rendered result against the photograph: the raw
+   photo tones are far too pale as an albedo, because the lighting adds a good
+   deal of energy on top of it.
+   The targets sit a little above the photograph's own tone, so the model
+   reads as bright as the product shots do on the page rather than matching
+   their measured mid-tone exactly. */
 export const COLOURS = [
-  { id: 'white', name: 'Pure White', hex: '#EFEDEA', body: 0xd9d8da },
-  { id: 'cream', name: 'Milk White', hex: '#EADFCB', body: 0xdcd3c3 },
-  { id: 'lilac', name: 'Lilac', hex: '#C9BBD6', body: 0xc4b8ce },
-  { id: 'blush', name: 'Blush Pink', hex: '#E4C4C9', body: 0xdebec2 },
-  { id: 'mist', name: 'Mist Blue', hex: '#B9C9D8', body: 0xb0c0cf },
+  { id: 'white', name: 'Pure White', hex: '#EFEDEA', body: 0xbcc0c8, tint: 0xd5d9e0 },
+  { id: 'cream', name: 'Milk White', hex: '#EADFCB', body: 0xc2b7a1, tint: 0xd9d1c4 },
+  { id: 'lilac', name: 'Lilac', hex: '#C9BBD6', body: 0x9a8db5, tint: 0xbcbcd3 },
+  { id: 'blush', name: 'Blush Pink', hex: '#E4C4C9', body: 0xc796a1, tint: 0xd9c0c8 },
+  { id: 'mist', name: 'Mist Blue', hex: '#B9C9D8', body: 0x819dbe, tint: 0xb4c5de },
 ];
 
 /* --------------------------------------------------------------- chapters */
@@ -290,7 +298,7 @@ export async function initStage({ canvas, stage, onColour, onProgress }) {
 
   /* a material that can cross-fade between two maps */
   function mixMaterial(params) {
-    const mat = new THREE.MeshStandardMaterial(params);
+    const mat = new THREE.MeshPhysicalMaterial(params);
     mat.userData.mapB = { value: params.map };
     mat.userData.mix = { value: 0 };
     mat.onBeforeCompile = (shader) => {
@@ -344,34 +352,44 @@ export async function initStage({ canvas, stage, onColour, onProgress }) {
   })();
 
   const mats = {
-    /* the lacquered shell */
+    /* the lacquered shell: a satin base under a hard clear lacquer, which is
+       what gives the real product its soft sheen with a crisp highlight on top */
     lacquer: new THREE.MeshPhysicalMaterial({
       color: COLOURS[0].body,
-      roughness: 0.42,
+      roughness: 0.3,
       metalness: 0.0,
-      clearcoat: 0.35,
-      clearcoatRoughness: 0.45,
-      sheen: 0.25,
-      sheenRoughness: 0.6,
-      sheenColor: new THREE.Color(0xffffff),
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.14,
+      sheen: 0.0,
+      specularIntensity: 1.0,
     }),
     /* body-coloured parts that are not lacquered: the outlet bowl and boss,
        the outer intake ring and the chamfer under the mesh */
     face: new THREE.MeshPhysicalMaterial({
       color: COLOURS[0].body,
-      roughness: 0.55,
+      roughness: 0.5,
       metalness: 0.0,
-      clearcoat: 0.12,
-      clearcoatRoughness: 0.6,
+      clearcoat: 0.35,
+      clearcoatRoughness: 0.4,
       side: THREE.DoubleSide,
     }),
-    metal: new THREE.MeshStandardMaterial({ color: 0xc9c6c0, roughness: 0.24, metalness: 0.92 }),
+    metal: new THREE.MeshStandardMaterial({ color: 0xc9c6c0, roughness: 0.2, metalness: 0.92 }),
     intakeRing: new THREE.MeshStandardMaterial({ map: slotTex, roughness: 0.6, metalness: 0.1 }),
     intakeFunnel: new THREE.MeshStandardMaterial({
       color: 0x787878, roughness: 0.62, metalness: 0.05, side: THREE.DoubleSide,
     }),
     intakeCore: new THREE.MeshStandardMaterial({ color: 0x2d2d2d, roughness: 0.85, metalness: 0.0 }),
-    handle: mixMaterial({ map: tex[COLOURS[0].id].handle, roughness: 0.45, metalness: 0.0 }),
+    /* the handle carries the real product photography, so its colour is the
+       texture times tint: the correction that brings the lit result back down
+       to the tone of the photograph it was taken from */
+    handle: mixMaterial({
+      map: tex[COLOURS[0].id].handle,
+      color: COLOURS[0].tint,
+      roughness: 0.3,
+      metalness: 0.0,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.16,
+    }),
     /* the strain relief and the cord are matte rubber, not metal */
     relief: new THREE.MeshStandardMaterial({ color: 0xcacaca, roughness: 0.86, metalness: 0.0 }),
     cord: new THREE.MeshStandardMaterial({ color: 0xb9b9b9, roughness: 0.8, metalness: 0.0 }),
@@ -386,6 +404,8 @@ export async function initStage({ canvas, stage, onColour, onProgress }) {
   const tmpColor = new THREE.Color();
   let fromBody = new THREE.Color(COLOURS[0].body);
   let toBody = new THREE.Color(COLOURS[0].body);
+  let fromTint = new THREE.Color(COLOURS[0].tint);
+  let toTint = new THREE.Color(COLOURS[0].tint);
   const mixMats = [mats.handle];
   const texKeys = ['handle'];
   const bodyMats = [mats.lacquer, mats.face];
@@ -397,6 +417,8 @@ export async function initStage({ canvas, stage, onColour, onProgress }) {
     const next = tex[COLOURS[i].id];
     fromBody.copy(mats.lacquer.color);
     toBody.set(COLOURS[i].body);
+    fromTint.copy(mats.handle.color);
+    toTint.set(COLOURS[i].tint);
     bodyMats.forEach((m) => m.color.copy(mats.lacquer.color));
     blend = instant ? 1 : 0;
 
@@ -411,6 +433,7 @@ export async function initStage({ canvas, stage, onColour, onProgress }) {
         m.needsUpdate = true;
       });
       bodyMats.forEach((m) => m.color.copy(toBody));
+      mats.handle.color.copy(toTint);
     }
     if (onColour) onColour(COLOURS[i], i);
   }
@@ -569,6 +592,7 @@ export async function initStage({ canvas, stage, onColour, onProgress }) {
       const k = ease(blend);
       const c = tmpColor.copy(fromBody).lerp(toBody, k);
       bodyMats.forEach((m) => m.color.copy(c));
+      mats.handle.color.copy(fromTint).lerp(toTint, k);
       mixMats.forEach((m) => {
         m.userData.mix.value = k;
       });
