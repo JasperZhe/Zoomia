@@ -79,7 +79,11 @@ export default {
       try { order = JSON.parse(text); } catch (e) { order = null; }
       // a real order always carries an order number; anything else is not one
       if (order && order.order_no) {
-        ctx.waitUntil(notify(env, order));
+        // two separate letters; one failing must not stop the other
+        ctx.waitUntil(Promise.allSettled([
+          notifyOwner(env, order),
+          notifyCustomer(env, order),
+        ]));
       }
     }
 
@@ -103,28 +107,40 @@ function esc(s) {
     .replace(/"/g, '&quot;');
 }
 
-async function notify(env, o) {
-  const key = env.RESEND_API_KEY;
-  const to = env.NOTIFY_TO;
-  if (!key || !to) {
-    console.log('order alert skipped: RESEND_API_KEY or NOTIFY_TO is not set');
-    return;
+async function send(env, payload) {
+  try {
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer ' + env.RESEND_API_KEY,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: env.NOTIFY_FROM || 'ZOOMIA <onboarding@resend.dev>',
+        ...payload,
+      }),
+    });
+    if (!res.ok) {
+      console.log('email failed:', payload.subject, res.status, await res.text());
+    }
+  } catch (e) {
+    // never let a failed email affect the customer's order
+    console.log('email threw:', payload.subject, e && e.message);
   }
+}
 
-  const items = (o.items || []).map((it) =>
+function itemRows(o) {
+  return (o.items || []).map((it) =>
     `<tr>
        <td style="padding:6px 0">${esc(it.name)}</td>
        <td style="padding:6px 0;text-align:center">${esc(it.qty)}</td>
        <td style="padding:6px 0;text-align:right">${esc(pkr(it.unit_price))}</td>
        <td style="padding:6px 0;text-align:right">${esc(pkr(it.unit_price * it.qty))}</td>
      </tr>`).join('');
+}
 
-  const html = `
-    <div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;font-size:15px;
-                color:#141210;max-width:560px">
-      <h2 style="margin:0 0 4px;font-weight:600">New order</h2>
-      <p style="margin:0 0 18px;color:#6E675C">${esc(o.order_no)} &middot; cash on delivery</p>
-
+function itemTable(o) {
+  return `
       <table style="width:100%;border-collapse:collapse;margin-bottom:14px">
         <thead>
           <tr style="border-bottom:1px solid #ddd;color:#6E675C;font-size:12px;
@@ -135,12 +151,31 @@ async function notify(env, o) {
             <th style="text-align:right;padding:6px 0">Total</th>
           </tr>
         </thead>
-        <tbody>${items}</tbody>
-      </table>
+        <tbody>${itemRows(o)}</tbody>
+      </table>`;
+}
 
+function totals(o) {
+  return `
       <p style="margin:0 0 6px">Subtotal: <b>${esc(pkr(o.subtotal))}</b></p>
       <p style="margin:0 0 6px">Delivery: <b>${esc(pkr(o.shipping_fee))}</b></p>
-      <p style="margin:0 0 20px;font-size:18px">Total: <b>${esc(pkr(o.total))}</b></p>
+      <p style="margin:0 0 20px;font-size:18px">Total: <b>${esc(pkr(o.total))}</b></p>`;
+}
+
+/* ---- the shop owner ---- */
+async function notifyOwner(env, o) {
+  if (!env.RESEND_API_KEY || !env.NOTIFY_TO) {
+    console.log('owner alert skipped: RESEND_API_KEY or NOTIFY_TO is not set');
+    return;
+  }
+
+  const html = `
+    <div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;font-size:15px;
+                color:#141210;max-width:560px">
+      <h2 style="margin:0 0 4px;font-weight:600">New order</h2>
+      <p style="margin:0 0 18px;color:#6E675C">${esc(o.order_no)} &middot; cash on delivery</p>
+      ${itemTable(o)}
+      ${totals(o)}
 
       <h3 style="margin:0 0 8px;font-size:13px;text-transform:uppercase;
                  letter-spacing:.08em;color:#6E675C">Customer</h3>
@@ -161,25 +196,63 @@ async function notify(env, o) {
       </p>
     </div>`;
 
-  try {
-    const res = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: 'Bearer ' + key,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        from: env.NOTIFY_FROM || 'ZOOMIA <onboarding@resend.dev>',
-        to: [to],
-        subject: `New order ${o.order_no} — ${pkr(o.total)}`,
-        html,
-      }),
-    });
-    if (!res.ok) {
-      console.log('order alert failed:', res.status, await res.text());
-    }
-  } catch (e) {
-    // never let a failed alert affect the customer's order
-    console.log('order alert threw:', e && e.message);
+  await send(env, {
+    to: [env.NOTIFY_TO],
+    subject: `New order ${o.order_no} — ${pkr(o.total)}`,
+    html,
+  });
+}
+
+/* ---- the customer ---- */
+async function notifyCustomer(env, o) {
+  if (!env.RESEND_API_KEY) {
+    console.log('customer receipt skipped: RESEND_API_KEY is not set');
+    return;
   }
+  // the address was typed by the customer and never verified, so it is only
+  // checked for shape here; the order itself is confirmed by the shop
+  const to = String(o.email || '').trim();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) {
+    console.log('customer receipt skipped: no usable email address');
+    return;
+  }
+
+  const html = `
+    <div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;font-size:15px;
+                color:#141210;max-width:560px">
+      <h2 style="margin:0 0 4px;font-weight:600">Thank you for your order</h2>
+      <p style="margin:0 0 18px;color:#6E675C">Hi ${esc(o.customer_name)}, we have received
+         your order. Keep this email as your receipt.</p>
+
+      <p style="margin:0 0 4px">Order number</p>
+      <p style="margin:0 0 18px;font-family:ui-monospace,Menlo,Consolas,monospace;
+                font-size:15px"><b>${esc(o.order_no)}</b></p>
+
+      ${itemTable(o)}
+      ${totals(o)}
+
+      <h3 style="margin:0 0 8px;font-size:13px;text-transform:uppercase;
+                 letter-spacing:.08em;color:#6E675C">Delivering to</h3>
+      <p style="margin:0 0 4px">${esc(o.address)}</p>
+      <p style="margin:0 0 4px">${esc(o.city)}</p>
+      <p style="margin:0 0 4px">${esc(o.phone)}</p>
+      ${o.note ? `<p style="margin:8px 0 0;color:#6E675C">Note: ${esc(o.note)}</p>` : ''}
+
+      <div style="margin-top:20px;padding:13px 15px;border-radius:12px;
+                  background:#f6f1e7;font-size:13px;line-height:1.6">
+        <b style="display:block;margin-bottom:3px">Cash on delivery</b>
+        Please keep <b>${esc(pkr(o.total))}</b> ready for the rider. Nothing is charged online.
+      </div>
+
+      <p style="margin:20px 0 0;color:#6E675C;font-size:13px">
+        Need to change anything? Reply to this email and quote your order number.
+      </p>
+      <p style="margin:6px 0 0;color:#6E675C;font-size:13px">ZOOMIA</p>
+    </div>`;
+
+  await send(env, {
+    to: [to],
+    subject: `Your ZOOMIA order ${o.order_no}`,
+    html,
+  });
 }
