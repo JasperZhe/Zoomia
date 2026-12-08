@@ -1,0 +1,569 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZOOMIA 后台 · 库存与价格</title>
+<meta name="robots" content="noindex, nofollow">
+<style>
+:root{
+  --bg:#F4EFE6; --paper:#FFFDF8; --ink:#141210; --muted:#6E675C;
+  --line:rgba(20,18,16,.12); --gold:#A8823C; --ok:#2F7D4F; --bad:#B03A2E;
+  --serif:"Cormorant Garamond",Georgia,serif;
+  --sans:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);
+  font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1080px;margin:0 auto;padding:32px 24px 80px}
+h1{font-family:var(--serif);font-weight:500;font-size:34px;letter-spacing:-.01em}
+.sub{color:var(--muted);font-size:14px;margin-top:6px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:24px}
+.hidden{display:none !important}
+
+/* ---- login ---- */
+#login{max-width:420px;margin:9vh auto 0}
+#login h1{font-size:28px}
+label{display:block;font-size:12px;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--muted);margin:18px 0 6px}
+input[type=text],input[type=email],input[type=number]{
+  width:100%;height:44px;padding:0 13px;border:1px solid var(--line);
+  border-radius:10px;background:#fff;font:inherit;color:inherit}
+input:focus{outline:2px solid var(--gold);outline-offset:1px}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;height:44px;
+  padding:0 22px;border-radius:999px;background:var(--ink);color:var(--bg);
+  font-size:13px;letter-spacing:.04em}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn--ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn--sm{height:34px;padding:0 14px;font-size:12px}
+.msg{margin-top:14px;font-size:13px;min-height:20px}
+.msg.err{color:var(--bad)} .msg.ok{color:var(--ok)}
+.hint{color:var(--muted);font-size:13px;margin-top:16px;line-height:1.6}
+
+/* ---- top bar ---- */
+.bar{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;
+  flex-wrap:wrap;margin-bottom:22px}
+.who{color:var(--muted);font-size:13px;margin-top:4px}
+
+/* ---- table ---- */
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:var(--paper)}
+table{width:100%;border-collapse:collapse;min-width:860px}
+th,td{padding:12px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);
+  font-weight:500;white-space:nowrap;background:rgba(20,18,16,.03)}
+tr:last-child td{border-bottom:0}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+td input[type=number]{height:36px;text-align:right;padding:0 9px}
+td input[type=text]{height:36px;padding:0 9px}
+.dot{width:22px;height:22px;border-radius:50%;border:1px solid rgba(20,18,16,.2);
+  display:inline-block;vertical-align:middle;margin-right:9px}
+.name{font-weight:500}
+.sku{color:var(--muted);font-size:12px;font-family:ui-monospace,Menlo,Consolas,monospace}
+.pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:11px;
+  letter-spacing:.08em;text-transform:uppercase}
+.pill.on{background:rgba(47,125,79,.13);color:var(--ok)}
+.pill.off{background:rgba(176,58,46,.12);color:var(--bad)}
+.switch{display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:13px}
+.switch input{width:17px;height:17px;accent-color:var(--ink);cursor:pointer}
+.rowstate{font-size:12px;margin-left:10px;white-space:nowrap}
+.rowstate.ok{color:var(--ok)} .rowstate.err{color:var(--bad)}
+.foot{margin-top:16px;color:var(--muted);font-size:13px;line-height:1.7}
+.foot code{background:rgba(20,18,16,.06);padding:2px 6px;border-radius:5px;font-size:12px}
+.note{margin-top:18px;padding:14px 16px;border-radius:12px;background:rgba(168,130,60,.1);
+  font-size:13px;line-height:1.65}
+
+/* ---- tabs ---- */
+.tabs{display:flex;gap:6px;margin-bottom:18px;border-bottom:1px solid var(--line)}
+.tab{padding:10px 16px;font-size:14px;color:var(--muted);border-bottom:2px solid transparent;
+  margin-bottom:-1px;display:inline-flex;align-items:center;gap:8px}
+.tab.is-on{color:var(--ink);border-bottom-color:var(--ink);font-weight:500}
+.badge{background:var(--bad);color:#fff;border-radius:999px;font-size:11px;
+  padding:1px 7px;font-weight:600}
+.hint{color:var(--muted);font-size:12px;margin-top:6px;line-height:1.5}
+.addr{color:var(--muted);font-size:12px;max-width:220px;line-height:1.45}
+.oid{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;white-space:nowrap}
+select{height:36px;padding:0 9px;border:1px solid var(--line);border-radius:9px;
+  background:#fff;font:inherit;color:inherit}
+</style>
+</head>
+<body>
+
+<!-- ============================== 登录 ============================== -->
+<main class="wrap hidden" id="login">
+  <div class="card">
+    <h1>后台登录</h1>
+    <p class="sub">用邮箱和密码登录。</p>
+
+    <label for="email">邮箱</label>
+    <input id="email" type="email" autocomplete="username" placeholder="you@example.com">
+
+    <label for="pwd">密码</label>
+    <input id="pwd" type="password" autocomplete="current-password" placeholder="••••••••">
+
+    <div style="display:flex;gap:10px;margin-top:22px;flex-wrap:wrap;align-items:center">
+      <button class="btn" id="signInBtn" type="button">登录</button>
+      <button class="btn btn--ghost" id="forgotBtn" type="button">忘记密码 / 首次设置</button>
+    </div>
+    <p class="msg" id="loginMsg"></p>
+  </div>
+</main>
+
+<!-- ============================== 设置新密码 ============================== -->
+<main class="wrap hidden" id="reset">
+  <div class="card">
+    <h1>设置新密码</h1>
+    <p class="sub">验证码已发到 <b id="resetEmail">—</b>，填入后设置新密码。</p>
+
+    <label for="code">验证码</label>
+    <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code"
+           placeholder="邮件里的验证码" maxlength="8">
+
+    <label for="newPwd">新密码</label>
+    <input id="newPwd" type="password" autocomplete="new-password" placeholder="至少 8 位">
+
+    <div style="display:flex;gap:10px;margin-top:22px;flex-wrap:wrap">
+      <button class="btn" id="doResetBtn" type="button">设置密码并登录</button>
+      <button class="btn btn--ghost" id="backToLogin" type="button">返回登录</button>
+    </div>
+    <p class="msg" id="resetMsg"></p>
+  </div>
+</main>
+
+<!-- ============================== 后台 ============================== -->
+<main class="wrap hidden" id="app">
+  <div class="bar">
+    <div>
+      <h1>库存与价格</h1>
+      <p class="who" id="who"></p>
+    </div>
+    <div style="display:flex;gap:10px">
+      <button class="btn btn--ghost btn--sm" id="reloadBtn" type="button">刷新</button>
+      <button class="btn btn--ghost btn--sm" id="outBtn" type="button">退出登录</button>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab is-on" data-tab="stock" type="button">库存与价格</button>
+    <button class="tab" data-tab="orders" type="button">订单 <span class="badge hidden" id="orderBadge">0</span></button>
+    <button class="tab" data-tab="ship" type="button">运费设置</button>
+  </div>
+
+  <!-- ============================ 库存与价格 ============================ -->
+  <section id="tab-stock">
+    <div class="tablewrap">
+      <table>
+        <thead>
+          <tr>
+            <th>配色</th>
+            <th>SKU</th>
+            <th class="num">售价 (PKR)</th>
+            <th class="num">成本 (PKR)</th>
+            <th class="num">库存</th>
+            <th>状态</th>
+            <th>上架</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <p class="foot">
+      改完点该行的「保存」。库存为 0 时前台显示「售罄」；取消上架后该配色在前台完全隐藏。<br>
+      访客只能读到配色名称、价格和有货/售罄，<code>stock_qty</code>、<code>sku</code>、<code>cost_pkr</code>
+      这三列在数据库层面就没有授予匿名访问权限。
+    </p>
+  </section>
+
+  <!-- ============================ 订单 ============================ -->
+  <section id="tab-orders" class="hidden">
+    <div class="tablewrap">
+      <table>
+        <thead>
+          <tr>
+            <th>订单号</th>
+            <th>时间</th>
+            <th>配色 × 数量</th>
+            <th class="num">总额</th>
+            <th>客户</th>
+            <th>城市</th>
+            <th>状态</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="orderRows"></tbody>
+      </table>
+    </div>
+    <p class="foot" id="orderFoot">
+      下单后库存已自动扣减。状态改为「已发货」后请自行联系快递。
+    </p>
+  </section>
+
+  <!-- ============================ 运费 ============================ -->
+  <section id="tab-ship" class="hidden">
+    <div class="card" style="max-width:560px">
+      <label for="fee">全国统一运费 (PKR)</label>
+      <input id="fee" type="number" min="0" step="1" placeholder="350">
+      <p class="hint">填 0 表示免运费。改完点下方保存，前台立即生效。</p>
+
+      <label for="shipNote">结算页说明（英文，显示给巴基斯坦客户）</label>
+      <input id="shipNote" type="text" placeholder="Delivery across Pakistan...">
+
+      <div style="margin-top:20px;display:flex;gap:10px;align-items:center">
+        <button class="btn" id="saveShipBtn" type="button">保存</button>
+        <span class="rowstate" id="shipState"></span>
+      </div>
+    </div>
+  </section>
+
+  <div class="note hidden" id="notAdmin">
+    <b>你还没有管理员权限。</b>你的账号 ID 是 <code id="uid"></code>。<br>
+    把这个 ID 发给我，我把它加入管理员名单后刷新本页即可。
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"></script>
+<script type="module">
+import { getCloud } from './assets/cloud.js';
+
+const $ = (s) => document.querySelector(s);
+const loginMsg = $('#loginMsg');
+
+let cloud = null;
+let rows = [];
+
+function say(el, text, kind) {
+  el.textContent = text || '';
+  el.className = 'msg' + (kind ? ' ' + kind : '');
+}
+
+/* ------------------------------------------------------------- 登录 */
+const loginView = $('#login');
+const resetView = $('#reset');
+const appView = $('#app');
+
+function showLogin() {
+  appView.classList.add('hidden');
+  resetView.classList.add('hidden');
+  loginView.classList.remove('hidden');
+  say(loginMsg, '');
+}
+
+async function signIn() {
+  const email = $('#email').value.trim();
+  const password = $('#pwd').value;
+  if (!email || !email.includes('@')) { say(loginMsg, '请输入邮箱。', 'err'); return; }
+  if (!password) { say(loginMsg, '请输入密码。', 'err'); return; }
+
+  const btn = $('#signInBtn');
+  btn.disabled = true;
+  say(loginMsg, '正在登录…');
+  const { error } = await cloud.auth.signInWithPassword({ email, password });
+  btn.disabled = false;
+  if (error) {
+    // an account created with a code has no password yet, so say what to do
+    const m = String(error.message || '');
+    if (/password|credential|invalid/i.test(m)) {
+      say(loginMsg, '邮箱或密码不对。如果这个账号还没设过密码，点「忘记密码 / 首次设置」。', 'err');
+    } else {
+      say(loginMsg, '登录失败：' + m, 'err');
+    }
+    return;
+  }
+  $('#pwd').value = '';
+  say(loginMsg, '');
+  await enter();
+}
+
+/* --------------------------------------------- 首次设置 / 重置密码 */
+let resetStarted = null;
+
+async function startReset() {
+  const email = $('#email').value.trim();
+  if (!email || !email.includes('@')) { say(loginMsg, '请先在上面填好邮箱。', 'err'); return; }
+  const btn = $('#forgotBtn');
+  btn.disabled = true;
+  say(loginMsg, '正在发送验证码…');
+  const started = await cloud.auth.resetPasswordForEmail(email);
+  btn.disabled = false;
+  if (started.error) { say(loginMsg, '发送失败：' + started.error.message, 'err'); return; }
+  resetStarted = started;
+  $('#resetEmail').textContent = email;
+  loginView.classList.add('hidden');
+  resetView.classList.remove('hidden');
+  say($('#resetMsg'), '验证码已发送，请查收邮件。', 'ok');
+}
+
+async function doReset() {
+  const nonce = $('#code').value.trim();
+  const password = $('#newPwd').value;
+  const msg = $('#resetMsg');
+  if (!nonce) { say(msg, '请输入邮件里的验证码。', 'err'); return; }
+  if (password.length < 8) { say(msg, '密码至少 8 位。', 'err'); return; }
+  if (!resetStarted) { say(msg, '请重新发送验证码。', 'err'); return; }
+
+  const btn = $('#doResetBtn');
+  btn.disabled = true;
+  say(msg, '正在设置…');
+  const done = await resetStarted.data.updateUser({ nonce, password });
+  btn.disabled = false;
+  if (done.error) { say(msg, '失败：' + done.error.message, 'err'); return; }
+  resetStarted = null;
+  $('#code').value = '';
+  $('#newPwd').value = '';
+  say(msg, '');
+  await enter();
+}
+
+/* ------------------------------------------------------------- 进入后台 */
+async function enter() {
+  const { data: session, error } = await cloud.auth.getSession();
+  if (error || !session) { showLogin(); return; }
+
+  // 是否在管理员名单里
+  const { data: admin } = await cloud.database
+    .from('admins').select('owner_id').eq('owner_id', session.user.id).maybeSingle();
+
+  loginView.classList.add('hidden');
+  resetView.classList.add('hidden');
+  appView.classList.remove('hidden');
+  $('#who').textContent = '已登录：' + (session.user.email || session.user.id);
+
+  if (!admin) {
+    $('#notAdmin').classList.remove('hidden');
+    $('#uid').textContent = session.user.id;
+    $('#rows').innerHTML = '';
+    return;
+  }
+  $('#notAdmin').classList.add('hidden');
+  await load();
+  await loadOrders();
+  await loadSettings();
+}
+
+/* ------------------------------------------------------------- 标签页 */
+document.querySelectorAll('.tab').forEach((t) => {
+  t.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('is-on', x === t));
+    const k = t.dataset.tab;
+    ['stock', 'orders', 'ship'].forEach((n) =>
+      document.getElementById('tab-' + n).classList.toggle('hidden', n !== k));
+    if (k === 'orders') loadOrders();
+  });
+});
+
+/* ------------------------------------------------------------- 订单 */
+const STATUS = ['pending', 'confirmed', 'shipped', 'delivered', 'cancelled'];
+const STATUS_LABEL = {
+  pending: '待确认', confirmed: '已确认', shipped: '已发货',
+  delivered: '已送达', cancelled: '已取消',
+};
+
+async function loadOrders() {
+  const { data, error } = await cloud.database
+    .from('orders')
+    .select('id, order_no, created_at, items, total, customer_name, phone, email, email_verified, city, address, note, status')
+    .order('created_at', { ascending: false })
+    .limit(200);
+  if (error) return;
+  const list = data || [];
+  const pending = list.filter((o) => o.status === 'pending').length;
+  const badge = $('#orderBadge');
+  badge.textContent = String(pending);
+  badge.classList.toggle('hidden', pending === 0);
+
+  const tbody = $('#orderRows');
+  tbody.innerHTML = '';
+  if (!list.length) {
+    tbody.innerHTML = '<tr><td colspan="8" style="color:var(--muted);padding:26px 12px">还没有订单。</td></tr>';
+    return;
+  }
+  list.forEach((o) => {
+    const tr = document.createElement('tr');
+    const when = new Date(o.created_at).toLocaleString('zh-CN', {
+      month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+    });
+    const opts = STATUS.map((s) =>
+      `<option value="${s}" ${s === o.status ? 'selected' : ''}>${STATUS_LABEL[s]}</option>`).join('');
+    const what = (o.items || []).map((it) => `${it.name} × ${it.qty}`).join('<br>') || '—';
+    tr.innerHTML = `
+      <td class="oid">${o.order_no}</td>
+      <td style="white-space:nowrap;color:var(--muted);font-size:13px">${when}</td>
+      <td>${what}</td>
+      <td class="num">${Number(o.total).toLocaleString('en-PK')}</td>
+      <td>
+        <div>${o.customer_name}</div>
+        <div class="sku">${o.phone}</div>
+        <div class="sku">${o.email || '—'}${o.email_verified ? ' ✓' : ''}</div>
+      </td>
+      <td>
+        <div>${o.city}</div>
+        <div class="addr">${o.address}${o.note ? ' · ' + o.note : ''}</div>
+      </td>
+      <td><select data-role="status">${opts}</select></td>
+      <td><span class="rowstate" data-role="state"></span></td>`;
+    tbody.appendChild(tr);
+
+    const sel = tr.querySelector('[data-role="status"]');
+    const state = tr.querySelector('[data-role="state"]');
+    sel.addEventListener('change', async () => {
+      sel.disabled = true;
+      state.textContent = '保存中…'; state.className = 'rowstate';
+      const { data, error } = await cloud.database
+        .from('orders').update({ status: sel.value }).eq('id', o.id).select();
+      sel.disabled = false;
+      if (error || !Array.isArray(data) || !data.length) {
+        state.textContent = '失败'; state.className = 'rowstate err'; return;
+      }
+      o.status = sel.value;
+      state.textContent = '已保存'; state.className = 'rowstate ok';
+      const p = (data && list.filter((x) => x.status === 'pending').length) || 0;
+      badge.textContent = String(p);
+      badge.classList.toggle('hidden', p === 0);
+    });
+  });
+}
+
+/* ------------------------------------------------------------- 运费 */
+async function loadSettings() {
+  const { data, error } = await cloud.database.from('settings').select('key, value');
+  if (error) return;
+  const m = Object.fromEntries((data || []).map((r) => [r.key, r.value]));
+  $('#fee').value = m.shipping_flat ?? '0';
+  $('#shipNote').value = m.shipping_note ?? '';
+}
+
+$('#saveShipBtn').addEventListener('click', async () => {
+  const state = $('#shipState');
+  const fee = Number($('#fee').value);
+  if (!Number.isFinite(fee) || fee < 0) {
+    state.textContent = '运费无效'; state.className = 'rowstate err'; return;
+  }
+  state.textContent = '保存中…'; state.className = 'rowstate';
+  const put = async (k, v) => {
+    const { data, error } = await cloud.database
+      .from('settings').update({ value: v, updated_at: new Date().toISOString() })
+      .eq('key', k).select();
+    return error || !Array.isArray(data) || !data.length ? 'fail' : 'ok';
+  };
+  const a = await put('shipping_flat', String(Math.round(fee)));
+  const b = await put('shipping_note', $('#shipNote').value.trim());
+  if (a === 'fail' || b === 'fail') {
+    state.textContent = '保存失败'; state.className = 'rowstate err'; return;
+  }
+  state.textContent = '已保存'; state.className = 'rowstate ok';
+  setTimeout(() => { state.textContent = ''; }, 2200);
+});
+
+/* ------------------------------------------------------------- 读取 */
+/* stock_qty, sku and cost_pkr are not granted to ordinary signed-in users,
+   so the back office reads them through a function that checks the admins
+   list first. */
+async function load() {
+  const { data, error } = await cloud.database.rpc('admin_colourways');
+  if (error) { alert('读取失败：' + error.message); return; }
+  rows = data || [];
+  render();
+}
+
+function render() {
+  const tbody = $('#rows');
+  tbody.innerHTML = '';
+  rows.forEach((r) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>
+        <span class="dot" style="background:${r.hex}"></span>
+        <span class="name">${r.name}</span>
+      </td>
+      <td><input type="text" data-f="sku" value="${r.sku ?? ''}" style="width:130px"></td>
+      <td class="num"><input type="number" data-f="price_pkr" value="${r.price_pkr}" min="0" step="1" style="width:104px"></td>
+      <td class="num"><input type="number" data-f="cost_pkr" value="${r.cost_pkr ?? ''}" min="0" step="1" style="width:104px"></td>
+      <td class="num"><input type="number" data-f="stock_qty" value="${r.stock_qty}" min="0" step="1" style="width:88px"></td>
+      <td><span class="pill ${r.stock_qty > 0 ? 'on' : 'off'}" data-role="pill">${r.stock_qty > 0 ? '有货' : '售罄'}</span></td>
+      <td>
+        <label class="switch">
+          <input type="checkbox" data-f="is_active" ${r.is_active ? 'checked' : ''}>
+          <span data-role="act">${r.is_active ? '上架中' : '已下架'}</span>
+        </label>
+      </td>
+      <td>
+        <button class="btn btn--sm" data-role="save" type="button">保存</button>
+        <span class="rowstate" data-role="state"></span>
+      </td>`;
+    tbody.appendChild(tr);
+
+    const q = (f) => tr.querySelector(`[data-f="${f}"]`);
+    const state = tr.querySelector('[data-role="state"]');
+    const pill = tr.querySelector('[data-role="pill"]');
+    const act = tr.querySelector('[data-role="act"]');
+
+    // 库存输入时即时更新状态标签
+    q('stock_qty').addEventListener('input', () => {
+      const v = Number(q('stock_qty').value || 0);
+      pill.textContent = v > 0 ? '有货' : '售罄';
+      pill.className = 'pill ' + (v > 0 ? 'on' : 'off');
+    });
+    q('is_active').addEventListener('change', () => {
+      act.textContent = q('is_active').checked ? '上架中' : '已下架';
+    });
+
+    tr.querySelector('[data-role="save"]').addEventListener('click', async () => {
+      const btn = tr.querySelector('[data-role="save"]');
+      const price = Number(q('price_pkr').value);
+      const stock = Number(q('stock_qty').value);
+      const costRaw = q('cost_pkr').value;
+      if (!Number.isFinite(price) || price < 0) { state.textContent = '售价无效'; state.className = 'rowstate err'; return; }
+      if (!Number.isFinite(stock) || stock < 0) { state.textContent = '库存无效'; state.className = 'rowstate err'; return; }
+
+      btn.disabled = true;
+      state.textContent = '保存中…'; state.className = 'rowstate';
+      const patch = {
+        sku: q('sku').value.trim() || null,
+        price_pkr: Math.round(price),
+        stock_qty: Math.round(stock),
+        cost_pkr: costRaw === '' ? null : Math.round(Number(costRaw)),
+        is_active: q('is_active').checked,
+        updated_at: new Date().toISOString(),
+      };
+      const { data, error } = await cloud.database
+        .from('colourways').update(patch).eq('id', r.id).select();
+      btn.disabled = false;
+      // RLS 拦截时返回空数组且无 error，必须分支处理
+      if (error) { state.textContent = '失败：' + error.message; state.className = 'rowstate err'; return; }
+      if (!Array.isArray(data) || data.length === 0) {
+        state.textContent = '未改动（可能无权限）'; state.className = 'rowstate err'; return;
+      }
+      Object.assign(r, data[0]);
+      state.textContent = '已保存'; state.className = 'rowstate ok';
+      setTimeout(() => { if (state.textContent === '已保存') state.textContent = ''; }, 2200);
+    });
+  });
+}
+
+/* ------------------------------------------------------------- 启动 */
+async function boot() {
+  try {
+    cloud = await getCloud();
+  } catch (e) {
+    loginView.classList.remove('hidden');
+    say(loginMsg, String(e.message || e), 'err');
+    return;
+  }
+  $('#signInBtn').addEventListener('click', signIn);
+  $('#forgotBtn').addEventListener('click', startReset);
+  $('#doResetBtn').addEventListener('click', doReset);
+  $('#backToLogin').addEventListener('click', showLogin);
+  $('#pwd').addEventListener('keydown', (e) => { if (e.key === 'Enter') signIn(); });
+  $('#email').addEventListener('keydown', (e) => { if (e.key === 'Enter') signIn(); });
+  $('#newPwd').addEventListener('keydown', (e) => { if (e.key === 'Enter') doReset(); });
+  $('#reloadBtn').addEventListener('click', load);
+  $('#outBtn').addEventListener('click', async () => { await cloud.auth.signOut(); showLogin(); });
+
+  cloud.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') showLogin(); });
+  await enter();
+}
+boot();
+</script>
+</body>
+</html>

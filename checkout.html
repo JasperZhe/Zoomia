@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Checkout — ZOOMIA</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="./assets/img/logo-mark-dark.png">
+<link rel="stylesheet" href="./assets/fonts/fonts.css">
+<script defer src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"></script>
+<style>
+:root{
+  --bg:#F4EFE6; --paper:#FFFDF8; --ink:#141210; --muted:#6E675C;
+  --line:rgba(20,18,16,.13); --gold:#A8823C; --ok:#2F7D4F; --bad:#B03A2E;
+  --serif:"Cormorant Garamond",Georgia,serif;
+  --sans:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;
+  line-height:1.55;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:1000px;margin:0 auto;padding:28px 22px 90px}
+.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:26px}
+.top a{font-size:13px;color:var(--muted)}
+h1{font-family:var(--serif);font-weight:500;font-size:clamp(30px,4.4vw,44px);
+  letter-spacing:-.01em;margin-bottom:6px}
+.lead{color:var(--muted);font-size:14px;margin-bottom:26px}
+.grid{display:grid;grid-template-columns:1.15fr .85fr;gap:26px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:1fr}}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:24px}
+.card h2{font-family:var(--serif);font-weight:500;font-size:22px;margin-bottom:16px}
+label{display:block;font-size:11px;letter-spacing:.13em;text-transform:uppercase;
+  color:var(--muted);margin:16px 0 6px}
+label:first-of-type{margin-top:0}
+input,textarea{width:100%;padding:12px 13px;border:1px solid var(--line);
+  border-radius:11px;background:#fff;font:inherit;color:inherit}
+input{height:46px}
+textarea{min-height:84px;resize:vertical}
+input:focus,textarea:focus{outline:2px solid var(--gold);outline-offset:1px}
+input[aria-invalid=true],textarea[aria-invalid=true]{border-color:var(--bad)}
+.hint{font-size:12px;color:var(--muted);margin-top:5px}
+.err{font-size:12px;color:var(--bad);margin-top:5px;min-height:16px}
+
+/* order summary */
+.item{display:flex;gap:13px;align-items:center;padding:12px 0;
+  border-bottom:1px solid var(--line)}
+.item:first-child{padding-top:0}
+.item img{width:58px;height:58px;object-fit:contain;border-radius:11px;
+  background:linear-gradient(160deg,#FFFDF8,#EDE4D4);border:1px solid var(--line);padding:5px;flex:0 0 auto}
+.item b{display:block;font-weight:500;font-size:14px}
+.item span{font-size:12px;color:var(--muted)}
+.item .amt{margin-left:auto;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:14px}
+.line{display:flex;justify-content:space-between;padding:7px 0;font-size:14px}
+.line span:first-child{color:var(--muted)}
+.sum{margin-top:14px}
+.total{display:flex;justify-content:space-between;align-items:baseline;
+  padding-top:14px;margin-top:8px;border-top:1px solid var(--line)}
+.total b{font-family:var(--serif);font-size:30px;font-weight:500;
+  font-variant-numeric:lining-nums tabular-nums}
+.cod{margin-top:16px;padding:13px 15px;border-radius:12px;background:rgba(168,130,60,.1);
+  font-size:13px;line-height:1.6}
+.cod b{display:block;margin-bottom:3px}
+.btn{width:100%;height:52px;border:0;border-radius:999px;background:var(--ink);color:var(--bg);
+  font-size:14px;letter-spacing:.04em;cursor:pointer;margin-top:20px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.note{font-size:12px;color:var(--muted);margin-top:12px;line-height:1.6;text-align:center}
+
+#done{max-width:520px;margin:6vh auto 0;text-align:center}
+.tick{width:56px;height:56px;border-radius:50%;background:rgba(47,125,79,.14);color:var(--ok);
+  display:grid;place-items:center;margin:0 auto 18px;font-size:26px}
+#done h1{font-size:32px}
+.no{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:15px;
+  background:rgba(20,18,16,.06);padding:7px 14px;border-radius:9px;display:inline-block;margin:14px 0 6px}
+.recap{text-align:left;margin-top:22px}
+.hidden{display:none !important}
+.busy{color:var(--muted);font-size:14px;padding:40px 0;text-align:center}
+
+/* ---- email verification ---- */
+.verify{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.verify .btn{width:auto;height:42px;margin-top:0;padding:0 20px;font-size:13px}
+.btn--ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.vstate{font-size:13px}
+.vstate.ok{color:var(--ok)}
+.vstate.err{color:var(--bad)}
+#email[readonly]{background:rgba(20,18,16,.04);color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <a href="./bag.html">← Back to bag</a>
+    <a href="./index.html">zoomia</a>
+  </div>
+
+  <div id="loading" class="busy">Loading your order…</div>
+
+  <!-- ============================ checkout ============================ -->
+  <main id="form" class="hidden">
+    <h1>Checkout</h1>
+    <p class="lead">Delivery within Pakistan only. Pay the rider in cash when your order arrives.</p>
+
+    <div class="grid">
+      <section class="card">
+        <h2>Delivery details</h2>
+        <form id="f" novalidate>
+          <label for="name">Full name</label>
+          <input id="name" autocomplete="name" placeholder="e.g. Ayesha Khan">
+          <div class="err" id="eName"></div>
+
+          <label for="email">Email address</label>
+          <input id="email" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com">
+          <div class="hint">Your order confirmation is sent here.</div>
+          <div class="err" id="eEmail"></div>
+
+          <label for="phone">Mobile number</label>
+          <input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="0300 1234567">
+          <div class="hint">Pakistani mobile number, 11 digits starting with 03.</div>
+          <div class="err" id="ePhone"></div>
+
+          <label for="city">City</label>
+          <input id="city" list="cities" autocomplete="address-level2" placeholder="Karachi">
+          <datalist id="cities">
+            <option>Karachi</option><option>Lahore</option><option>Islamabad</option>
+            <option>Rawalpindi</option><option>Faisalabad</option><option>Multan</option>
+            <option>Peshawar</option><option>Quetta</option><option>Sialkot</option>
+            <option>Gujranwala</option><option>Hyderabad</option><option>Bahawalpur</option>
+            <option>Sargodha</option><option>Abbottabad</option><option>Sukkur</option>
+          </datalist>
+          <div class="err" id="eCity"></div>
+
+          <label for="address">Full address</label>
+          <textarea id="address" autocomplete="street-address"
+            placeholder="House / flat, street, area, landmark"></textarea>
+          <div class="err" id="eAddr"></div>
+
+          <label for="note">Delivery note <span style="text-transform:none;letter-spacing:0">(optional)</span></label>
+          <input id="note" placeholder="e.g. Call before arriving">
+        </form>
+      </section>
+
+      <aside class="card">
+        <h2>Your order</h2>
+        <div id="items"></div>
+        <div class="sum">
+          <div class="line"><span>Subtotal</span><span id="sub">—</span></div>
+          <div class="line"><span>Delivery</span><span id="ship">—</span></div>
+          <div class="total"><span>Total</span><b id="tot">—</b></div>
+        </div>
+
+        <div class="cod">
+          <b>Cash on delivery</b>
+          <span id="codNote">Pay the rider in cash when your order arrives.</span>
+        </div>
+
+        <button class="btn" id="submit" type="button">Place order</button>
+        <p class="note" id="formMsg"></p>
+      </aside>
+    </div>
+  </main>
+
+  <!-- ============================ done ============================ -->
+  <main id="done" class="hidden">
+    <div class="tick">✓</div>
+    <h1>Order received</h1>
+    <p class="lead" style="margin-bottom:0">Thank you. Your confirmation is on its way to <b id="rEmail">—</b>.</p>
+    <div class="no" id="orderNo">—</div>
+
+    <section class="card recap">
+      <div id="rItems"></div>
+      <div class="sum">
+        <div class="line"><span>Delivery</span><span id="rShip">—</span></div>
+        <div class="total"><span>Total to pay on delivery</span><b id="rTotal">—</b></div>
+      </div>
+      <div class="cod" style="margin-top:18px">
+        <b>Cash on delivery</b>
+        <span>Please keep the exact amount ready for the rider.</span>
+      </div>
+    </section>
+    <p style="margin-top:24px"><a href="./index.html" class="lead">← Back to ZOOMIA</a></p>
+  </main>
+
+  <!-- ============================ error ============================ -->
+  <main id="fail" class="hidden" style="max-width:520px;margin:8vh auto 0;text-align:center">
+    <h1 style="font-size:30px">Something went wrong</h1>
+    <p class="lead" id="failMsg" style="margin-top:10px"></p>
+    <p style="margin-top:22px"><a href="./bag.html" class="lead">← Back to your bag</a></p>
+  </main>
+</div>
+
+<script type="module">
+import { getBag, clear } from './assets/bag.js';
+import { getCloud, PUBLIC_COLUMNS, formatPKR } from './assets/cloud.js';
+
+const $ = (s) => document.querySelector(s);
+let cloud = null;
+let shop = new Map();     // slug -> colourway row
+let lines = [];           // the bag, resolved against the database
+let fee = 0;
+
+function show(id) {
+  ['loading', 'form', 'done', 'fail'].forEach((k) => $('#' + k).classList.toggle('hidden', k !== id));
+}
+function fail(msg) { $('#failMsg').textContent = msg; show('fail'); }
+
+async function boot() {
+  const bag = getBag();
+  if (!bag.length) { fail('Your bag is empty.'); return; }
+
+  try {
+    cloud = await getCloud();
+  } catch (e) {
+    fail('Could not reach the store. Please check your connection and reload.');
+    return;
+  }
+
+  try {
+    const { data, error } = await cloud.database
+      .from('colourways').select(PUBLIC_COLUMNS).order('sort_order', { ascending: true });
+    if (error) throw new Error(error.message);
+    shop = new Map((data || []).map((r) => [r.slug, r]));
+
+    const { data: cfg } = await cloud.database.from('settings').select('key, value');
+    const m = Object.fromEntries((cfg || []).map((r) => [r.key, r.value]));
+    fee = Number(m.shipping_flat || 0);
+    if (m.shipping_note) $('#codNote').textContent = m.shipping_note;
+  } catch (e) {
+    fail('Could not load your order. Please reload.');
+    return;
+  }
+
+  // resolve the bag against live stock; anything unavailable blocks checkout
+  const gone = bag.filter((l) => !shop.get(l.slug) || !shop.get(l.slug).in_stock);
+  if (gone.length) {
+    fail('An item in your bag has sold out. Please review your bag.');
+    return;
+  }
+  lines = bag.map((l) => ({ slug: l.slug, qty: l.qty, row: shop.get(l.slug) }));
+
+  render();
+  show('form');
+}
+
+function render() {
+  const box = $('#items');
+  box.innerHTML = '';
+  let sub = 0;
+  lines.forEach((l) => {
+    sub += l.row.price_pkr * l.qty;
+    const el = document.createElement('div');
+    el.className = 'item';
+    el.innerHTML = `
+      <img src="./assets/img/dryer-${l.slug}.png" alt="">
+      <div>
+        <b>${l.row.name}</b>
+        <span>${formatPKR(l.row.price_pkr)} × ${l.qty}</span>
+      </div>
+      <div class="amt">${formatPKR(l.row.price_pkr * l.qty)}</div>`;
+    box.appendChild(el);
+  });
+  $('#sub').textContent = formatPKR(sub);
+  $('#ship').textContent = fee > 0 ? formatPKR(fee) : 'Free';
+  $('#tot').textContent = formatPKR(sub + fee);
+}
+
+/* ------------------------------------------------------------ validation */
+function setErr(input, el, msg) {
+  $(el).textContent = msg || '';
+  $(input).setAttribute('aria-invalid', msg ? 'true' : 'false');
+  return !msg;
+}
+
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+function validate() {
+  const name = $('#name').value.trim();
+  const email = $('#email').value.trim();
+  const phone = $('#phone').value.replace(/[^0-9+]/g, '');
+  const city = $('#city').value.trim();
+  const addr = $('#address').value.trim();
+  let ok = true;
+  ok = setErr('#name', '#eName', name.length < 2 ? 'Please enter your name.' : '') && ok;
+  ok = setErr('#email', '#eEmail',
+    !EMAIL_RE.test(email) ? 'Please enter a valid email address.' : '') && ok;
+  ok = setErr('#phone', '#ePhone',
+    !/^(\+92|0092|92|0)?3[0-9]{9}$/.test(phone)
+      ? 'Enter a Pakistani mobile number, e.g. 0300 1234567.' : '') && ok;
+  ok = setErr('#city', '#eCity', city.length < 2 ? 'Please enter your city.' : '') && ok;
+  ok = setErr('#address', '#eAddr', addr.length < 5 ? 'Please enter your full delivery address.' : '') && ok;
+  return ok;
+}
+
+/* ------------------------------------------------------------ submit */
+$('#submit').addEventListener('click', async () => {
+  const msg = $('#formMsg');
+  if (!validate()) { msg.textContent = 'Please check the highlighted fields.'; return; }
+
+  const btn = $('#submit');
+  btn.disabled = true;
+  msg.textContent = 'Placing your order…';
+
+  const { data, error } = await cloud.database.rpc('place_cart_order', {
+    p_items: lines.map((l) => ({ slug: l.slug, qty: l.qty })),
+    p_customer_name: $('#name').value.trim(),
+    p_phone: $('#phone').value.trim(),
+    p_city: $('#city').value.trim(),
+    p_address: $('#address').value.trim(),
+    p_note: $('#note').value.trim() || null,
+    p_email: $('#email').value.trim(),
+  });
+
+  if (error) {
+    btn.disabled = false;
+    const m = String(error.message || '');
+    const clean = m.includes(':') ? m.slice(m.indexOf(':') + 1).trim() : m;
+    msg.textContent = clean || 'Your order could not be placed. Please try again.';
+    // stock changed while they were filling the form: send them back to the bag
+    if (m.includes('OUT_OF_STOCK') || m.includes('NOT_AVAILABLE')) {
+      setTimeout(() => { location.href = './bag.html'; }, 2400);
+    }
+    return;
+  }
+
+  // the order is safe in the database; the bag can go
+  clear();
+
+  $('#orderNo').textContent = data.order_no;
+  $('#rEmail').textContent = data.email || '';
+  const box = $('#rItems');
+  box.innerHTML = '';
+  (data.items || []).forEach((it) => {
+    const el = document.createElement('div');
+    el.className = 'item';
+    el.innerHTML = `
+      <img src="./assets/img/dryer-${it.slug}.png" alt="">
+      <div><b>${it.name}</b><span>${formatPKR(it.unit_price)} × ${it.qty}</span></div>
+      <div class="amt">${formatPKR(it.unit_price * it.qty)}</div>`;
+    box.appendChild(el);
+  });
+  $('#rShip').textContent = data.shipping_fee > 0 ? formatPKR(data.shipping_fee) : 'Free';
+  $('#rTotal').textContent = formatPKR(data.total);
+  show('done');
+  window.scrollTo(0, 0);
+});
+
+boot();
+</script>
+</body>
+</html>

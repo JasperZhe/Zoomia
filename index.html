@@ -7,6 +7,10 @@
 <meta name="description" content="ZOOMIA high-speed hair dryer. 21 m/s airflow, 105,000 rpm brushless motor, 59 dB, intelligent temperature control. Five Morandi colourways.">
 <link rel="icon" href="./assets/img/logo-mark-dark.png">
 <link rel="stylesheet" href="./assets/fonts/fonts.css">
+<!-- cloud client: prices and stock come from the database. Loaded with `defer`
+     so it never blocks the first paint; the page keeps its built-in defaults
+     until it answers. -->
+<script defer src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"></script>
 <script>
 /* A phone browser puts the page back where it was last time, which on a
    reload lands the visitor on the closing chapters instead of the hero.
@@ -103,6 +107,20 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .brand img{height:22px;width:auto}
 .nav{margin-left:auto;display:flex;gap:30px;align-items:center}
 .nav a{font-size:13px;letter-spacing:.04em;color:var(--ink);opacity:.72;transition:opacity .3s}
+/* the bag button sits in the header on every page, so it is always findable */
+.bagbtn{position:relative;display:inline-flex;align-items:center;gap:7px;opacity:1 !important;
+  padding:7px 12px;border-radius:999px;border:1px solid var(--line);
+  transition:background .3s var(--ease)}
+.bagbtn:hover{background:rgba(20,18,16,.06)}
+.bagbtn__n{min-width:19px;height:19px;padding:0 5px;border-radius:999px;
+  display:inline-grid;place-items:center;font-size:11px;font-weight:600;
+  letter-spacing:0;font-variant-numeric:tabular-nums;
+  background:rgba(20,18,16,.1);color:var(--ink);transition:background .3s var(--ease),color .3s var(--ease)}
+.bagbtn__n.is-on{background:var(--ink);color:var(--bg)}
+.hdr.is-night .bagbtn{border-color:rgba(244,239,230,.2);color:var(--doc-ink)}
+.hdr.is-night .bagbtn:hover{background:rgba(244,239,230,.1)}
+.hdr.is-night .bagbtn__n{background:rgba(244,239,230,.16);color:var(--doc-ink)}
+.hdr.is-night .bagbtn__n.is-on{background:var(--doc-ink);color:var(--ink)}
 .nav a:hover{opacity:1}
 .btn{
   display:inline-flex;align-items:center;justify-content:center;gap:10px;
@@ -338,6 +356,8 @@ h1,h2,h3,h4{font-variant-numeric:lining-nums tabular-nums}
 .buy .amount small{font-size:.34em;font-family:var(--sans);letter-spacing:.14em;
   text-transform:uppercase;color:var(--muted);margin-left:10px}
 .buy .note{font-size:13px;color:var(--muted);margin-bottom:26px}
+/* a colourway with no stock left: the button reads as unavailable */
+#orderBtn.is-out{opacity:.4;cursor:not-allowed;pointer-events:none}
 .buy .chips{margin:0 0 30px}
 
 /* footer */
@@ -545,6 +565,14 @@ footer .bot{margin-top:44px;padding-top:22px;border-top:1px solid rgba(244,239,2
       <a href="#care">Hair Care</a>
       <a href="#colours">Colours</a>
       <a href="#contact">Contact</a>
+      <a href="./bag.html" class="bagbtn" id="bagBtn" aria-label="Shopping bag">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor"
+             stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M6 7h12l1 13H5L6 7z"/>
+          <path d="M9 7V6a3 3 0 0 1 6 0v1"/>
+        </svg>
+        <span class="bagbtn__n" id="bagCount">0</span>
+      </a>
       <a href="#buy" class="btn">Order</a>
     </nav>
     <button class="menu-btn" id="menuBtn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="mnav">
@@ -868,6 +896,8 @@ footer .bot{margin-top:44px;padding-top:22px;border-top:1px solid rgba(244,239,2
 
 <script type="module">
 import { initStage, COLOURS } from './assets/3d/stage.js';
+import { getCloud, PUBLIC_COLUMNS, formatPKR } from './assets/cloud.js';
+import { add as bagAdd, bindBadge } from './assets/bag.js';
 
 const $ = (s) => document.querySelector(s);
 const stage = $('#stage');
@@ -881,6 +911,26 @@ const rail = $('#rail');
 const chipSets = ['#chips3', '#sideChips'].map((s) => $(s));
 const chipName = document.createElement('span');
 chipName.className = 'chip-name';
+
+/* Shop data from the database, keyed by slug. Until it loads (or if the
+   network is down) the page falls back to the built-in list, so the 3D scene
+   and the colour picker always work. Only the public columns are ever asked
+   for: stock counts, SKUs and costs are not readable without signing in. */
+const shop = new Map();
+let shopReady = false;
+
+function priceOf(c) {
+  const s = shop.get(c.id);
+  return s ? formatPKR(s.price_pkr) : 'Rs 17,999';
+}
+function inStock(c) {
+  const s = shop.get(c.id);
+  return s ? s.in_stock : true;
+}
+function isListed(c) {
+  const s = shop.get(c.id);
+  return s ? s.price_pkr != null : true;
+}
 
 function buildChips() {
   chipSets.forEach((box) => {
@@ -918,26 +968,70 @@ function markColour(c, i) {
   sw.forEach((el, k) => el.classList.toggle('is-on', k === i));
   // the silk backdrop is dyed to match
   if (typeof window.__silkColour === 'function') window.__silkColour(c.id);
+  // the price and the buy button follow the newly selected colourway
+  if (shopReady) paintShop();
 }
 
 /* ------------------------------------------------------- swatch cards */
 function buildSwatches() {
   const box = $('#swatches');
   if (!box) return;
+  box.innerHTML = '';
   COLOURS.forEach((c, i) => {
     const el = document.createElement('button');
     el.type = 'button';
     el.className = 'sw';
+    el.dataset.i = i;
     el.innerHTML = `
       <div class="sw__img"><img src="./assets/img/dryer-${c.id}.png" alt="ZOOMIA dryer in ${c.name}" loading="lazy"></div>
       <div class="sw__dot" style="background:${c.hex}"></div>
-      <b>${c.name}</b><span>Rs 17,999</span>`;
+      <b>${c.name}</b><span data-role="price">${priceOf(c)}</span>`;
     el.addEventListener('click', () => {
       api && api.setColour(i);
       $('#buy').scrollIntoView({ behavior: 'smooth' });
     });
     box.appendChild(el);
   });
+}
+
+/* pull the public shop data, then repaint the prices and the stock states */
+async function loadShop() {
+  try {
+    const cloud = await getCloud();
+    const { data, error } = await cloud.database
+      .from('colourways')
+      .select(PUBLIC_COLUMNS)
+      .order('sort_order', { ascending: true });
+    if (error || !Array.isArray(data)) return;
+    shop.clear();
+    data.forEach((r) => shop.set(r.slug, r));
+    shopReady = true;
+  } catch (e) {
+    /* offline or blocked: keep the built-in defaults */
+    return;
+  }
+  paintShop();
+}
+
+function paintShop() {
+  const cur = COLOURS[api ? api.getColour() : 0];
+  // swatch card prices
+  document.querySelectorAll('#swatches .sw').forEach((el) => {
+    const c = COLOURS[Number(el.dataset.i)];
+    if (!c) return;
+    const p = el.querySelector('[data-role="price"]');
+    if (p) p.textContent = inStock(c) ? priceOf(c) : 'Sold out';
+  });
+  // the buy block follows the selected colourway
+  const amount = document.querySelector('#buy .amount');
+  if (amount && cur) amount.innerHTML = `${priceOf(cur)}<small>PKR</small>`;
+  const btn = $('#orderBtn');
+  if (btn && cur) {
+    const ok = inStock(cur);
+    btn.textContent = ok ? 'Add to bag' : 'Sold out';
+    btn.classList.toggle('is-out', !ok);
+    btn.setAttribute('aria-disabled', ok ? 'false' : 'true');
+  }
 }
 
 /* --------------------------------------------------------------- rail */
@@ -1209,6 +1303,11 @@ if (menuBtn && mnav) {
 buildSwatches();
 buildRail();
 markColour(COLOURS[0], 0);   // the first paint must already match the default colourway
+loadShop();                  // then swap in the live prices and stock states
+bindBadge($('#bagCount'));   // the header bag button always shows the live count
+
+/* the swatch cards and the side rail can also put a colourway in the bag */
+function addToBag(id) { bagAdd(id, 1); }
 
 let api = null;
 window.__zoomia = { ready: false, err: null, frames: 0 };
@@ -1252,7 +1351,9 @@ if (orderBtn) {
   orderBtn.addEventListener('click', (e) => {
     e.preventDefault();
     const c = COLOURS[api ? api.getColour() : 0];
-    say(`Added — ZOOMIA ${c.name} · Rs 17,999`);
+    if (!inStock(c)) { say(`${c.name} is sold out`); return; }
+    addToBag(c.id);
+    say(`Added — ZOOMIA ${c.name} · ${priceOf(c)}`);
   });
 }
 </script>
