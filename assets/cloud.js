@@ -1,12 +1,22 @@
 /* ZOOMIA — cloud client.
  *
- * One client, shared by the storefront and the back office. The values below
- * are the app's public config: the publishable key identifies the app and
- * carries no permissions by itself, and the server enforces an exact Origin
- * match. Nothing secret lives here.
+ * One client, shared by the storefront and the back office.
+ *
+ * The backend only answers requests that arrive without a browser Origin
+ * header, or from its own hosted domain. A site served from its own domain
+ * therefore has to reach it through a proxy on the same origin, so that the
+ * browser sees an ordinary same-origin request and the proxy forwards it
+ * server-side. That proxy lives at /cloud-api/* on this site.
+ *
+ * The publishable key below identifies the app and carries no permissions by
+ * itself; the database decides what each caller may read. Nothing secret
+ * lives here.
  */
+const API_PATH = '/cloud-api';
+
 const PUBLIC_CONFIG = {
-  endpoint: 'https://zoomia.app.workbuddy.host',
+  // same origin, so the browser never makes a cross-origin request
+  endpoint: (typeof location !== 'undefined' ? location.origin : '') + API_PATH,
   oauthRelayBaseUrl: 'https://www.workbuddy.cn/v2/as/genie-baas/oauth',
   publishableKey: 'wbpk_3O3WFlWdzz16n2i4muP48i_6HzAP0YgTluW8paY5nyb33ZY4fjF3jtY',
 };
