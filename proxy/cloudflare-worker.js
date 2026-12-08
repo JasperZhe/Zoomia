@@ -162,6 +162,27 @@ function totals(o) {
       <p style="margin:0 0 20px;font-size:18px">Total: <b>${esc(pkr(o.total))}</b></p>`;
 }
 
+/* A plain-text twin for every letter. Mail that is HTML only scores worse
+   with spam filters, and a new domain has no reputation to fall back on. */
+function plain(o) {
+  const lines = (o.items || []).map((it) =>
+    `${it.name} x ${it.qty}  ${pkr(it.unit_price)} each  ${pkr(it.unit_price * it.qty)}`
+  ).join('\n');
+
+  return `Order number: ${o.order_no}
+
+${lines}
+
+Subtotal: ${pkr(o.subtotal)}
+Delivery: ${pkr(o.shipping_fee)}
+Total: ${pkr(o.total)}
+
+Delivering to:
+${o.address}
+${o.city}
+${o.phone}${o.note ? '\nNote: ' + o.note : ''}`;
+}
+
 /* ---- the shop owner ---- */
 async function notifyOwner(env, o) {
   if (!env.RESEND_API_KEY || !env.NOTIFY_TO) {
@@ -200,6 +221,14 @@ async function notifyOwner(env, o) {
     to: [env.NOTIFY_TO],
     subject: `New order ${o.order_no} — ${pkr(o.total)}`,
     html,
+    text: `New order — cash on delivery
+
+${plain(o)}
+
+Customer: ${o.customer_name}
+Email: ${o.email} (not verified)
+
+Open the back office: https://zoomia.cc/admin`,
   });
 }
 
@@ -254,5 +283,17 @@ async function notifyCustomer(env, o) {
     to: [to],
     subject: `Your ZOOMIA order ${o.order_no}`,
     html,
+    text: `Thank you for your order
+
+Hi ${o.customer_name}, we have received your order. Keep this email as your receipt.
+
+${plain(o)}
+
+Cash on delivery
+Please keep ${pkr(o.total)} ready for the rider. Nothing is charged online.
+
+Need to change anything? Reply to this email and quote your order number.
+
+ZOOMIA`,
   });
 }
