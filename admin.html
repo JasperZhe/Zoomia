@@ -518,23 +518,33 @@ function render() {
 
       btn.disabled = true;
       state.textContent = '保存中…'; state.className = 'rowstate';
-      const patch = {
-        sku: q('sku').value.trim() || null,
-        price_pkr: Math.round(price),
-        stock_qty: Math.round(stock),
-        cost_pkr: costRaw === '' ? null : Math.round(Number(costRaw)),
-        is_active: q('is_active').checked,
-        updated_at: new Date().toISOString(),
-      };
-      const { data, error } = await cloud.database
-        .from('colourways').update(patch).eq('id', r.id).select();
+
+      // Saving goes through a function that checks the administrator list, for
+      // the same reason reading does: a plain update().select() would ask to
+      // read every column back, and the signed-in role is only granted the
+      // public ones, so the whole request is refused.
+      const { data, error } = await cloud.database.rpc('admin_update_colourway', {
+        p_id: r.id,
+        p_sku: q('sku').value.trim(),
+        p_price: Math.round(price),
+        p_stock: Math.round(stock),
+        p_cost: costRaw === '' ? null : Math.round(Number(costRaw)),
+        p_active: q('is_active').checked,
+      });
       btn.disabled = false;
-      // RLS 拦截时返回空数组且无 error，必须分支处理
-      if (error) { state.textContent = '失败：' + error.message; state.className = 'rowstate err'; return; }
-      if (!Array.isArray(data) || data.length === 0) {
+      if (error) {
+        const m = String(error.message || '');
+        state.textContent = m.includes(':') ? m.slice(m.indexOf(':') + 1).trim() : m;
+        state.className = 'rowstate err';
+        return;
+      }
+      if (!data) {
         state.textContent = '未改动（可能无权限）'; state.className = 'rowstate err'; return;
       }
-      Object.assign(r, data[0]);
+      Object.assign(r, data);
+      // the stock label and the price label follow what was actually saved
+      pill.textContent = data.stock_qty > 0 ? '有货' : '售罄';
+      pill.className = 'pill ' + (data.stock_qty > 0 ? 'on' : 'off');
       state.textContent = '已保存'; state.className = 'rowstate ok';
       setTimeout(() => { if (state.textContent === '已保存') state.textContent = ''; }, 2200);
     });
