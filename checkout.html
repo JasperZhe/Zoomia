@@ -72,6 +72,10 @@ input[aria-invalid=true],textarea[aria-invalid=true]{border-color:var(--bad)}
 .no{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:15px;
   background:rgba(20,18,16,.06);padding:7px 14px;border-radius:9px;display:inline-block;margin:14px 0 6px}
 .recap{text-align:left;margin-top:22px}
+/* a new sending domain lands in spam at first, so say so plainly */
+.spamhint{max-width:440px;margin:14px auto 0;padding:12px 15px;border-radius:12px;
+  background:rgba(168,130,60,.1);font-size:13px;line-height:1.6;text-align:left}
+.spamhint b{display:block;margin-bottom:2px}
 .hidden{display:none !important}
 .busy{color:var(--muted);font-size:14px;padding:40px 0;text-align:center}
 
@@ -164,6 +168,11 @@ input[aria-invalid=true],textarea[aria-invalid=true]{border-color:var(--bad)}
     <h1>Order received</h1>
     <p class="lead" style="margin-bottom:0">Thank you. Your confirmation is on its way to <b id="rEmail">—</b>.</p>
     <div class="no" id="orderNo">—</div>
+
+    <p class="spamhint">
+      <b>Can't see the email?</b> Check your spam or junk folder and mark it as
+      not spam. Your order is safe even if the email does not arrive.
+    </p>
 
     <section class="card recap">
       <div id="rItems"></div>
