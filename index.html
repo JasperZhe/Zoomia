@@ -616,7 +616,7 @@ footer .bot{margin-top:44px;padding-top:22px;border-top:1px solid rgba(244,239,2
           <div class="l">
             <div class="eyebrow">ZOOMIA · High-Speed Dryer</div>
             <h1>Dry in a <em>minute</em>.</h1>
-            <div class="price">Rs 17,999 <span>Pakistan</span></div>
+            <div class="price">Rs 19,900 <span>Pakistan</span></div>
             <div class="hero-cta">
               <a href="#buy" class="btn">Order now</a>
               <a href="#performance" class="btn btn--ghost">Explore</a>
@@ -828,7 +828,7 @@ footer .bot{margin-top:44px;padding-top:22px;border-top:1px solid rgba(244,239,2
         <div class="rv">
           <div class="eyebrow">Order</div>
           <h2>ZOOMIA High-Speed Dryer</h2>
-          <div class="amount">Rs 17,999<small>PKR</small></div>
+          <div class="amount">Rs 19,900<small>PKR</small></div>
           <div class="note">Includes the dryer, biodegradable packaging and manual. One-year warranty.</div>
           <div class="chips" id="chips3" role="group" aria-label="Colourway"></div>
           <a href="#buy" class="btn" id="orderBtn">Add to bag</a>
@@ -921,7 +921,7 @@ let shopReady = false;
 
 function priceOf(c) {
   const s = shop.get(c.id);
-  return s ? formatPKR(s.price_pkr) : 'Rs 17,999';
+  return s ? formatPKR(s.price_pkr) : 'Rs 19,900';
 }
 function inStock(c) {
   const s = shop.get(c.id);
@@ -1025,6 +1025,10 @@ function paintShop() {
   // the buy block follows the selected colourway
   const amount = document.querySelector('#buy .amount');
   if (amount && cur) amount.innerHTML = `${priceOf(cur)}<small>PKR</small>`;
+  // the hero price was static markup, so it kept showing the old figure after a
+  // price change in the back office; it now follows the same source
+  const hero = document.querySelector('.ch-hero .price');
+  if (hero && cur) hero.innerHTML = `${priceOf(cur)} <span>Pakistan</span>`;
   const btn = $('#orderBtn');
   if (btn && cur) {
     const ok = inStock(cur);
